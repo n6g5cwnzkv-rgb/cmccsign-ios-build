@@ -304,9 +304,11 @@
   /* ---------- 弹层 ---------- */
   .mask{position:fixed;inset:0;z-index:60;background:rgba(70,45,90,.42);
     backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
-    display:flex;align-items:flex-end;justify-content:center}
+    display:flex;align-items:flex-end;justify-content:center;
+    overscroll-behavior:contain}
   .mask.hidden{display:none}
   .sheet{width:100%;max-width:760px;max-height:88vh;overflow:auto;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
     padding:17px 15px calc(20px + env(safe-area-inset-bottom));
     background:linear-gradient(180deg,rgba(255,250,254,.98),rgba(246,238,255,.98));
     border-radius:26px 26px 0 0;border-top:2px solid var(--accent);
@@ -491,11 +493,13 @@
   .ok-refresh{display:flex;gap:8px;margin:12px 0 6px}
   .ok-refresh button{flex:1;font-size:11.5px;padding:10px 6px}
   .ok-src{font-size:10px;color:var(--ink3);text-align:center;margin-bottom:6px}
-  /* ===== 玻璃滑动 Dock ===== */
-  footer{position:relative;background:rgba(10,20,48,.52) !important;
+  /* ===== 玻璃滑动 Dock（v2.9：修复脱离底部 + 滚动卡死） ===== */
+  footer{position:fixed;left:8px;right:8px;bottom:0;z-index:30;
+    background:rgba(10,20,48,.52) !important;
     backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px) saturate(1.5);
     border-top:1px solid rgba(120,205,255,.28) !important;border-radius:20px 20px 0 0;
-    box-shadow:0 -8px 30px rgba(2,6,26,.55) !important;margin:0 8px;padding:7px 6px 9px}
+    box-shadow:0 -8px 30px rgba(2,6,26,.55) !important;margin:0;
+    padding:7px 6px calc(7px + env(safe-area-inset-bottom))}
   .dock-pill{position:absolute;left:6px;top:6px;bottom:8px;width:calc((100% - 12px)/3);
     border-radius:16px;background:linear-gradient(100deg,rgba(57,230,255,.20),rgba(139,123,255,.16));
     border:1px solid rgba(120,205,255,.35);box-shadow:0 0 18px rgba(57,230,255,.22),inset 0 1px 0 rgba(200,240,255,.18);
@@ -1857,13 +1861,17 @@ function renderLongTerm(){
 
 /* ==================== 滑动认证 ==================== */
 var SL = { ids:null, c:"", dragging:false, max:0 };
+/* v2.9：滑动状态必须在弹层任意关闭路径上复位，否则 document 上的 touchmove
+   会一直 preventDefault，表现为「打开后整页滑动卡死」。 */
+function resetSlideDrag(){ SL.dragging = false; }
 function showSlide(ids){
   try { SL.c = CMCC.slideChallenge(); } catch(e){ toast("挑战生成失败：" + e); return; }
+  resetSlideDrag();
   SL.ids = ids;
   $("slideMask").classList.remove("hidden");
   resetKnob();
 }
-function cancelSlide(){ $("slideMask").classList.add("hidden"); SL.ids = null; }
+function cancelSlide(){ resetSlideDrag(); $("slideMask").classList.add("hidden"); SL.ids = null; }
 function resetKnob(){ $("knob").style.left = "3px"; $("fill").style.width = "0px"; }
 function bindSlide(){
   var track = $("track"), knob = $("knob");
@@ -1872,30 +1880,41 @@ function bindSlide(){
     var w = track.clientWidth || track.getBoundingClientRect().width || 300;
     SL.max = Math.max(60, w - knob.offsetWidth - 6);
   }
-  function down(e){ SL.dragging = true; calcMax(); e.preventDefault(); }
+  function down(e){
+    resetSlideDrag();
+    calcMax();
+    SL.dragging = true;
+    if (e.cancelable) e.preventDefault();
+  }
   function move(e){
     if (!SL.dragging) return;
+    /* 只吞掉滑块自身的事件；其他区域的滚动必须放行 */
+    if (e.target && !track.contains(e.target)) return;
     var rect = track.getBoundingClientRect();
     var x = clientX(e) - rect.left - knob.offsetWidth / 2;
     x = Math.max(3, Math.min(SL.max, x));
     knob.style.left = x + "px"; $("fill").style.width = (x + knob.offsetWidth) + "px";
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
   }
   function up(e){
-    if (!SL.dragging) return;
-    SL.dragging = false;
+    var was = SL.dragging;
+    resetSlideDrag();
+    if (!was) return;
     var x = parseFloat(knob.style.left) || 3;
     /* v1.9：阈值放宽到 0.72，避免不同 WebView 上「滑到底却判定未通过」 */
     if (x >= SL.max * 0.72){ onSlideDone(); }
     else { resetKnob(); toast("未滑到底，可再滑一次或直接点「我确认执行」"); }
   }
+  function cancel(){ resetSlideDrag(); resetKnob(); }
   knob.addEventListener("touchstart", down, {passive:false});
   knob.addEventListener("mousedown", down);
   track.addEventListener("touchstart", down, {passive:false});
   document.addEventListener("touchmove", move, {passive:false});
   document.addEventListener("mousemove", move);
   document.addEventListener("touchend", up);
+  document.addEventListener("touchcancel", cancel);
   document.addEventListener("mouseup", up);
+  window.addEventListener("blur", cancel);
 }
 function onSlideDone(){
   finishAuth(CMCC.verifySlide(SL.c));
@@ -1909,6 +1928,7 @@ function confirmDirect(){
 function finishAuth(r){
   /* v1.9 关键修复：Java SlideAuth.consume 需要完整 "OK:<签名>"，
      旧版这里把前缀剥掉导致恒定「滑动认证未通过」——现在传完整返回值。 */
+  resetSlideDrag();
   if (String(r).indexOf("OK:") !== 0){
     toast(String(r).replace(/^ERR:/, "")); resetKnob(); return;
   }
