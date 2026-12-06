@@ -17,13 +17,20 @@
     --glow:0 0 14px rgba(57,230,255,.55);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden}
+  /* v2.10 iOS 适配：允许原生纵向滚动；touch-action 消除 300ms 点击延迟 */
+  html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden;overflow-y:auto;
+    -webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom}
   body{
     color:var(--ink);font-size:14px;line-height:1.6;
     font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
-    background:#050A1E;padding-bottom:calc(78px + env(safe-area-inset-bottom));
+    background:#050A1E;
+    padding:env(safe-area-inset-top) 0 calc(86px + env(safe-area-inset-bottom));
     min-height:100vh;letter-spacing:.2px;
   }
+  /* v2.10：所有按钮/可点元素加大触控热区并给按压反馈 */
+  button,.rbtn,.chip,.tk,.okcard,.flowcard,.glass,.link{cursor:pointer;-webkit-user-select:none;user-select:none}
+  button:active,.rbtn:active,.chip:active,.okcard:active,.flowcard:active{opacity:.72;transform:scale(.985)}
+  button{min-height:38px;padding:9px 12px;font-size:13px}
   /* ---------- 背景层：深空渐变 / 星点 / 网格 / 扫描线 / 自定义图 ---------- */
   #bg{position:fixed;inset:0;z-index:-2;overflow:hidden;background:#050A1E}
   #bgGrad{position:absolute;inset:0;transition:background .5s}
@@ -307,7 +314,7 @@
     display:flex;align-items:flex-end;justify-content:center;
     overscroll-behavior:contain}
   .mask.hidden{display:none}
-  .sheet{width:100%;max-width:760px;max-height:88vh;overflow:auto;
+  .sheet{width:100%;max-width:760px;max-height:88vh;overflow-y:auto;overflow-x:hidden;
     -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
     padding:17px 15px calc(20px + env(safe-area-inset-bottom));
     background:linear-gradient(180deg,rgba(255,250,254,.98),rgba(246,238,255,.98));
@@ -1115,7 +1122,24 @@ function esc(s){
 function v(id){ return ($(id) && $(id).value) || ""; }
 function num(x){ var n = parseFloat(x); return isFinite(n) && n > 0 ? n : 0; }
 function fmt(n){ return (Math.round(n * 100) / 100).toString(); }
-function toast(t){ logLine("[!] " + t, "warnc"); }
+/* v2.10：toast 同时弹屏可见浮层，避免用户在日志区看不到反馈 */
+function toast(t){
+  logLine("[!] " + t, "warnc");
+  var box = $("__iosToast");
+  if (!box){
+    box = document.createElement("div"); box.id = "__iosToast";
+    box.style.cssText = "position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translateX(-50%);"
+      + "z-index:9999;max-width:86vw;padding:10px 16px;border-radius:14px;font-size:12.5px;line-height:1.5;"
+      + "background:rgba(8,18,44,.94);color:#EAF4FF;border:1px solid rgba(120,205,255,.5);"
+      + "box-shadow:0 8px 30px rgba(2,6,26,.7);backdrop-filter:blur(10px);pointer-events:none;"
+      + "opacity:0;transition:opacity .25s;text-align:center";
+    document.body.appendChild(box);
+  }
+  box.textContent = t;
+  box.style.opacity = "1";
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(function(){ box.style.opacity = "0"; }, 2800);
+}
 function ts(ms){
   if (!ms) return "--";
   var d = new Date(ms);
@@ -1585,6 +1609,12 @@ window.__onOnekeyHarDone = function(){
   renderOnekeyStatus();
   try { CMCC.onekey(); } catch(e){}
 };
+/* v2.10：iOS 文件导入成功回调 —— 刷新状态 + 自动重拉真值 */
+window.__onImportDone = function(){
+  renderOnekeyStatus();
+  toast("凭证导入成功，正在重新拉取真实数据…");
+  try { CMCC.onekey(); } catch(e){}
+};
 /* 活动明文接口概览（silent=true 时不切页、不弹提示，用于启动时自动调用） */
 function refreshOverview(silent){
   if (G.running){ if (!silent) toast("上一轮还在跑"); return; }
@@ -1957,7 +1987,10 @@ function pickClass(t){
 function clearLog(){ try { CMCC.clearLog(); } catch(e){} $("log").innerHTML = ""; }
 
 /* ==================== 保险库 ==================== */
-function importFile(){ try { CMCC.importFile(); } catch(e){ toast("无法打开文件选择器：" + e); } }
+function importFile(){
+  toast("正在打开文件选择器，请选择 HAR / cookie.txt / onekey.json…");
+  try { CMCC.importFile(); } catch(e){ toast("无法打开文件选择器：" + e); }
+}
 window.__onParseResult = function(json){
   var r;
   try { r = JSON.parse(json || "{}"); } catch(e){ toast("解析结果异常"); return; }
