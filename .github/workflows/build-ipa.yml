@@ -116,12 +116,11 @@ jobs:
         if: steps.detect.outputs.has_signing != 'true'
         run: |
           set -euo pipefail
-          # ad-hoc 签名：不需要任何证书，但保留完整 CodeSignature 结构，
-          # 本地 Sideloadly / AltStore / zsign 重签更稳
+          # iOS 26+ SDK 不允许 ad-hoc 签名；改为完全禁用签名，
+          # 产出的 .app 由本地 Sideloadly / AltStore 重签安装
           xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration "$CONFIG" \
             -sdk iphoneos -archivePath "$RUNNER_TEMP/cmcc.xcarchive" \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" \
-            CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             archive
 
       - name: Pack unsigned IPA
