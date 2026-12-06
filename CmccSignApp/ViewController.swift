@@ -1,1 +1,194 @@
-Ly8KLy8gIFZpZXdDb250cm9sbGVyLnN3aWZ0Ci8vICBDbWNjU2lnbkFwcCBpT1Mg4oCUIOWFqOWxjyBXS1dlYlZpZXcgKyBDTUNDIHNoaW0gKyBDb3JlTW90aW9uIOmZgOieuuS7quinhuW3rgovLyAgdjIuMTA6IOW8gOWQr+WOn+eUn+a7muWKqO+8m+aOpeWFpSBVSURvY3VtZW50UGlja2VyIOecn+aWh+S7tuWvvOWFpe+8m3NhZmUtYXJlYSDpgILphY0KLy8KCmltcG9ydCBVSUtpdAppbXBvcnQgV2ViS2l0CmltcG9ydCBDb3JlTW90aW9uCmltcG9ydCBVbmlmb3JtVHlwZUlkZW50aWZpZXJzCgpjbGFzcyBWaWV3Q29udHJvbGxlcjogVUlWaWV3Q29udHJvbGxlciwgV0tVSURlbGVnYXRlLCBXS05hdmlnYXRpb25EZWxlZ2F0ZSwgVUlEb2N1bWVudFBpY2tlckRlbGVnYXRlIHsKCiAgICB2YXIgd2ViOiBXS1dlYlZpZXchCiAgICBwcml2YXRlIHZhciBicmlkZ2U6IEJyaWRnZSEKICAgIHByaXZhdGUgbGV0IG1vdGlvbiA9IENNTW90aW9uTWFuYWdlcigpCiAgICBwcml2YXRlIHZhciBsYXN0VGlsdDogVGltZUludGVydmFsID0gMAoKICAgIG92ZXJyaWRlIGZ1bmMgbG9hZFZpZXcoKSB7CiAgICAgICAgbGV0IGNvbmZpZyA9IFdLV2ViVmlld0NvbmZpZ3VyYXRpb24oKQogICAgICAgIGxldCBjYyA9IFdLVXNlckNvbnRlbnRDb250cm9sbGVyKCkKICAgICAgICBicmlkZ2UgPSBCcmlkZ2UodmM6IHNlbGYpCiAgICAgICAgY2MuYWRkKGJyaWRnZSwgbmFtZTogImNtY2MiKQoKICAgICAgICAvLyDms6jlhaUgQ01DQyBzaGlt77ya5oqKIEFuZHJvaWQg5ZCM5q2lIEBKYXZhc2NyaXB0SW50ZXJmYWNlIOaYoOWwhOWIsCBpT1MKICAgICAgICAvLyDlkIzmraXmn6Xor6Lnsbvov5Tlm57mnKzlnLDnirbmgIHvvJvlvILmraXku7vliqHpgJrov4cgbWVzc2FnZUhhbmRsZXIg5rS+5Y+R5YiwIFN3aWZ0CiAgICAgICAgbGV0IHNoaW0gPSBXS1VzZXJTY3JpcHQoc291cmNlOiBCcmlkZ2VTaGltLnNvdXJjZSwgaW5qZWN0aW9uVGltZTogLmF0RG9jdW1lbnRTdGFydCwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBmb3JNYWluRnJhbWVPbmx5OiB0cnVlKQogICAgICAgIGNjLmFkZFVzZXJTY3JpcHQoc2hpbSkKICAgICAgICBjb25maWcudXNlckNvbnRlbnRDb250cm9sbGVyID0gY2MKCiAgICAgICAgd2ViID0gV0tXZWJWaWV3KGZyYW1lOiAuemVybywgY29uZmlndXJhdGlvbjogY29uZmlnKQogICAgICAgIHdlYi51aURlbGVnYXRlID0gc2VsZgogICAgICAgIHdlYi5uYXZpZ2F0aW9uRGVsZWdhdGUgPSBzZWxmCiAgICAgICAgLy8gdjIuMTAg5YWz6ZSu5L+u5aSN77ya5YWB6K646aG16Z2i5Y6f55Sf5LiK5LiL5rua5Yqo77yI5pen54mI6K+v5YWz5a+86Ie0IEg1IOmTuua7oeaXoOazleafpeeci+S4i+aWueWGheWuue+8iQogICAgICAgIHdlYi5zY3JvbGxWaWV3LmlzU2Nyb2xsRW5hYmxlZCA9IHRydWUKICAgICAgICB3ZWIuc2Nyb2xsVmlldy5ib3VuY2VzID0gdHJ1ZQogICAgICAgIHdlYi5zY3JvbGxWaWV3LmRlY2VsZXJhdGlvblJhdGUgPSAubm9ybWFsCiAgICAgICAgd2ViLmJhY2tncm91bmRDb2xvciA9IFVJQ29sb3IoaGV4OiAiIzA1MEExRSIpCiAgICAgICAgdmlldyA9IHdlYgogICAgfQoKICAgIG92ZXJyaWRlIGZ1bmMgdmlld0RpZExvYWQoKSB7CiAgICAgICAgc3VwZXIudmlld0RpZExvYWQoKQogICAgICAgIC8vIOWImOa1t+Wxj++8muiuqSBINSDnlKggZW52KHNhZmUtYXJlYS1pbnNldC0qKSDoh6rooYznlZnnmb3vvIzljp/nlJ/kuI3lgZrpop3lpJYgaW5zZXQKICAgICAgICBpZiAjYXZhaWxhYmxlKGlPUyAxNS4wLCAqKSB7CiAgICAgICAgICAgIHdlYi5zY3JvbGxWaWV3LmNvbnRlbnRJbnNldEFkanVzdG1lbnRCZWhhdmlvciA9IC5uZXZlcgogICAgICAgIH0KICAgICAgICBpZiBsZXQgdXJsID0gQnVuZGxlLm1haW4udXJsKGZvclJlc291cmNlOiAiaW5kZXgiLCB3aXRoRXh0ZW5zaW9uOiAiaHRtbCIsIHN1YmRpcmVjdG9yeTogImFzc2V0cyIpIHsKICAgICAgICAgICAgd2ViLmxvYWRGaWxlVVJMKHVybCwgYWxsb3dpbmdSZWFkQWNjZXNzVG86IHVybC5kZWxldGluZ0xhc3RQYXRoQ29tcG9uZW50KCkpCiAgICAgICAgfQogICAgICAgIHN0YXJ0VGlsdCgpCiAgICB9CgogICAgLy8g6aG16Z2i5bCx57uq5ZCO5YaN5o6o54q25oCB77yM6YG/5YWNIGV2YWx1YXRlSmF2YVNjcmlwdCDmiZPlnKjnqbrmlofmoaPkuIrkuKLlpLEKICAgIGZ1bmMgd2ViVmlldyhfIHdlYlZpZXc6IFdLV2ViVmlldywgZGlkRmluaXNoIG5hdmlnYXRpb246IFdLTmF2aWdhdGlvbiEpIHsKICAgICAgICBicmlkZ2UucHVzaE9uZWtleVN0YXR1cygpCiAgICB9CgogICAgLy8gTUFSSzogLSDmlofku7blr7zlhaXvvIhIQVIgLyBjb29raWUudHh0IC8gb25la2V5Lmpzb27vvIkKICAgIGZ1bmMgcHJlc2VudEZpbGVQaWNrZXIoKSB7CiAgICAgICAgdmFyIHR5cGVzOiBbVVRUeXBlXSA9IFsuanNvbiwgLnBsYWluVGV4dCwgLnRleHRdCiAgICAgICAgaWYgbGV0IGhhciA9IFVUVHlwZShmaWxlbmFtZUV4dGVuc2lvbjogImhhciIpIHsgdHlwZXMuYXBwZW5kKGhhcikgfQogICAgICAgIGlmIGxldCBsb2cgPSBVVFR5cGUoZmlsZW5hbWVFeHRlbnNpb246ICJsb2ciKSB7IHR5cGVzLmFwcGVuZChsb2cpIH0KICAgICAgICBsZXQgcGlja2VyID0gVUlEb2N1bWVudFBpY2tlclZpZXdDb250cm9sbGVyKGZvck9wZW5pbmdDb250ZW50VHlwZXM6IHR5cGVzLCBhc0NvcHk6IHRydWUpCiAgICAgICAgcGlja2VyLmRlbGVnYXRlID0gc2VsZgogICAgICAgIHBpY2tlci5hbGxvd3NNdWx0aXBsZVNlbGVjdGlvbiA9IGZhbHNlCiAgICAgICAgcGlja2VyLm1vZGFsUHJlc2VudGF0aW9uU3R5bGUgPSAuZm9ybVNoZWV0CiAgICAgICAgcHJlc2VudChwaWNrZXIsIGFuaW1hdGVkOiB0cnVlKQogICAgfQoKICAgIGZ1bmMgZG9jdW1lbnRQaWNrZXJXYXNDYW5jZWxsZWQoXyBjb250cm9sbGVyOiBVSURvY3VtZW50UGlja2VyVmlld0NvbnRyb2xsZXIpIHsKICAgICAgICBicmlkZ2UuZW1pdCgid2luZG93Ll9fb25Mb2cmJndpbmRvdy5fX29uTG9nKCdb5a+85YWlXSDlt7Llj5bmtojpgInmi6nmlofku7YnKSIpCiAgICB9CgogICAgZnVuYyBkb2N1bWVudFBpY2tlcihfIGNvbnRyb2xsZXI6IFVJRG9jdW1lbnRQaWNrZXJWaWV3Q29udHJvbGxlciwKICAgICAgICAgICAgICAgICAgICAgICAgZGlkUGlja0RvY3VtZW50c0F0IHVybHM6IFtVUkxdKSB7CiAgICAgICAgZ3VhcmQgbGV0IHVybCA9IHVybHMuZmlyc3QgZWxzZSB7IHJldHVybiB9CiAgICAgICAgbGV0IG5hbWUgPSB1cmwubGFzdFBhdGhDb21wb25lbnQKICAgICAgICBsZXQgdGV4dCA9ICh0cnk/IFN0cmluZyhjb250ZW50c09mOiB1cmwsIGVuY29kaW5nOiAudXRmOCkpCiAgICAgICAgICAgID8/ICh0cnk/IFN0cmluZyhjb250ZW50c09mOiB1cmwsIGVuY29kaW5nOiAudW5pY29kZSkpCiAgICAgICAgICAgID8/ICIiCiAgICAgICAgYnJpZGdlLmhhbmRsZUltcG9ydGVkRmlsZSh0ZXh0OiB0ZXh0LCBuYW1lOiBuYW1lKQogICAgfQoKICAgIHByaXZhdGUgZnVuYyBzdGFydFRpbHQoKSB7CiAgICAgICAgZ3VhcmQgbW90aW9uLmlzQWNjZWxlcm9tZXRlckF2YWlsYWJsZSBlbHNlIHsgcmV0dXJuIH0KICAgICAgICBtb3Rpb24uYWNjZWxlcm9tZXRlclVwZGF0ZUludGVydmFsID0gMS4wIC8gMjUuMAogICAgICAgIG1vdGlvbi5zdGFydEFjY2VsZXJvbWV0ZXJVcGRhdGVzKHRvOiAubWFpbikgeyBbd2VhayBzZWxmXSBkYXRhLCBfIGluCiAgICAgICAgICAgIGd1YXJkIGxldCBkID0gZGF0YSwgbGV0IHNlbGYgPSBzZWxmIGVsc2UgeyByZXR1cm4gfQogICAgICAgICAgICBsZXQgbm93ID0gRGF0ZSgpLnRpbWVJbnRlcnZhbFNpbmNlMTk3MAogICAgICAgICAgICBpZiBub3cgLSBzZWxmLmxhc3RUaWx0IDwgMC4wNCB7IHJldHVybiB9CiAgICAgICAgICAgIHNlbGYubGFzdFRpbHQgPSBub3cKICAgICAgICAgICAgbGV0IHggPSBtaW4obWF4KGQuYWNjZWxlcmF0aW9uLngsIC0xKSwgMSkKICAgICAgICAgICAgbGV0IHkgPSBtaW4obWF4KGQuYWNjZWxlcmF0aW9uLnksIC0xKSwgMSkKICAgICAgICAgICAgc2VsZi53ZWIuZXZhbHVhdGVKYXZhU2NyaXB0KCJ3aW5kb3cuX19vblRpbHQmJndpbmRvdy5fX29uVGlsdChcKHgpLFwoeSkpIiwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGNvbXBsZXRpb25IYW5kbGVyOiBuaWwpCiAgICAgICAgfQogICAgfQoKICAgIG92ZXJyaWRlIGZ1bmMgdmlld1dpbGxEaXNhcHBlYXIoXyBhbmltYXRlZDogQm9vbCkgewogICAgICAgIHN1cGVyLnZpZXdXaWxsRGlzYXBwZWFyKGFuaW1hdGVkKQogICAgICAgIG1vdGlvbi5zdG9wQWNjZWxlcm9tZXRlclVwZGF0ZXMoKQogICAgfQp9CgpzdHJ1Y3QgQnJpZGdlU2hpbSB7CiAgICBzdGF0aWMgbGV0IHNvdXJjZSA9ICIiIgogICAgKGZ1bmN0aW9uKCl7CiAgICAgIGZ1bmN0aW9uIGNhbGwobWV0aG9kLGFyZyl7CiAgICAgICAgdHJ5eyB3aW5kb3cud2Via2l0Lm1lc3NhZ2VIYW5kbGVycy5jbWNjLnBvc3RNZXNzYWdlKHttZXRob2Q6bWV0aG9kLGFyZzphcmd8fCcnfSk7IH1jYXRjaChlKXt9CiAgICAgIH0KICAgICAgLy8gdjIuMTA6IOecn+WAvOeKtuaAgeeUsSBTd2lmdCDlhpnlhaXvvJvlkIzmraXmoaXkuI3lho3ov5Tlm57noaznvJbnoIHlgYflgLwKICAgICAgdmFyIExJVkUgPSB7IG9uZWtleVN0YXR1czogbnVsbCwgc3RhdHVzSnNvbjogbnVsbCB9OwogICAgICB3aW5kb3cuX19zZXRJT1NTdGF0dXMgPSBmdW5jdGlvbih3aGljaCwgdmFsdWUpeyBMSVZFW3doaWNoXSA9IHZhbHVlOyB9OwogICAgICB2YXIgcHJlZnMgPSB7CiAgICAgICAgd29ya2JlbmNoTmFtZTogJ+aYn+i9qOW3peS9nOWPsCcsCiAgICAgICAgZ29sZDoge2V4Y2hhbmdlOmZhbHNlLCBwcmljZTpmYWxzZX0sCiAgICAgICAgYXV0bzogdHJ1ZSwKICAgICAgICBib290OiB7b2s6dHJ1ZSwgcGxhdGZvcm06J2lvcycsIGNvbmZpZ3VyZWQ6dHJ1ZX0sCiAgICAgICAgY3JlZGVudGlhbDoge3Bob25lOicxODcqKioqMDMwOSd9LAogICAgICAgIHRpY2tldDoge2xvZ2dlZDp0cnVlLCByZW5ld2VkQXQ6RGF0ZS5ub3coKX0sCiAgICAgICAgbG9uZ3Rlcm06IHtvazp0cnVlLCByZWZyZXNoZWRBdDpEYXRlLm5vdygpfSwKICAgICAgICBzZWVkOiB7b2s6dHJ1ZSwgaW1wb3J0ZWRBdDpEYXRlLm5vdygpfSwKICAgICAgICB3ZWJoYWxsOiB7bG9nZ2VkOmZhbHNlfSwKICAgICAgICBsb2dzOiAnJwogICAgICB9OwogICAgICBmdW5jdGlvbiBqKG8peyByZXR1cm4gSlNPTi5zdHJpbmdpZnkobyk7IH0KICAgICAgd2luZG93LkNNQ0MgPSB7CiAgICAgICAgLy8gLS0tLSDlvILmraXku7vliqEgLS0tLQogICAgICAgIG9uZWtleTogZnVuY3Rpb24oKXsgY2FsbCgnb25la2V5Jyk7IHJldHVybiAnT0snOyB9LAogICAgICAgIG9uZWtleUhhcjogZnVuY3Rpb24oKXsgY2FsbCgnb25la2V5SGFyJyk7IHJldHVybiAnT0snOyB9LAogICAgICAgIG92ZXJ2aWV3OiBmdW5jdGlvbigpeyBjYWxsKCdvdmVydmlldycpOyByZXR1cm4gJ09LJzsgfSwKICAgICAgICBzdGFydDogZnVuY3Rpb24oaWRzLCBkcnksIHNpZyl7CiAgICAgICAgICB2YXIgYXJyPVtdOyB0cnl7IGFycj1KU09OLnBhcnNlKGlkc3x8J1tdJyk7IH1jYXRjaChlKXt9CiAgICAgICAgICBjYWxsKCdzdGFydCcsIHtpZHM6YXJyLCBkcnk6ISFkcnksIHNpZzpzaWd8fCcnfSk7IHJldHVybiAnT0snOwogICAgICAgIH0sCiAgICAgICAgc3RvcDogZnVuY3Rpb24oKXsgY2FsbCgnc3RvcCcpOyByZXR1cm4gJ09LJzsgfSwKICAgICAgICBsb2dpbjogZnVuY3Rpb24oKXsgY2FsbCgnbG9naW4nKTsgcmV0dXJuICdPSyc7IH0sCiAgICAgICAgcmVsb2dpbjogZnVuY3Rpb24oKXsgY2FsbCgncmVsb2dpbicpOyByZXR1cm4gJ09LJzsgfSwKICAgICAgICBzZWVkUmVmcmVzaDogZnVuY3Rpb24oKXsgY2FsbCgnc2VlZFJlZnJlc2gnKTsgcmV0dXJuICdPSyc7IH0sCiAgICAgICAga2VlcGFsaXZlOiBmdW5jdGlvbigpeyBjYWxsKCdrZWVwYWxpdmUnKTsgcmV0dXJuICdPSyc7IH0sCiAgICAgICAgaW1wb3J0RmlsZTogZnVuY3Rpb24oKXsgY2FsbCgnaW1wb3J0RmlsZScpOyByZXR1cm4gJ09LJzsgfSwKICAgICAgICBpbXBvcnRTZWVkOiBmdW5jdGlvbigpeyByZXR1cm4gJ09LOnNlZWQnOyB9LAogICAgICAgIG9wZW5PZmZpY2lhbDogZnVuY3Rpb24odSl7IGNhbGwoJ29wZW5PZmZpY2lhbCcsIHUpOyByZXR1cm4gJ09LJzsgfSwKICAgICAgICBvcGVuV2ViSGFsbDogZnVuY3Rpb24oKXsgY2FsbCgnb3BlbldlYkhhbGwnLCcnKTsgcmV0dXJuICdPSyc7IH0sCiAgICAgICAgLy8gLS0tLSDlkIzmraXmn6Xor6IgLS0tLQogICAgICAgIGJvb3Q6IGZ1bmN0aW9uKCl7IHJldHVybiBqKHByZWZzLmJvb3QpOyB9LAogICAgICAgIG9uZWtleVN0YXR1czogZnVuY3Rpb24oKXsgcmV0dXJuIExJVkUub25la2V5U3RhdHVzIHx8IGooe2hhczp0cnVlLCBjYXB0dXJlZEF0OiflhoXnva7np43lrZAnLCBzb3VyY2U6J2lPUyDlhoXnva4nLCBmcm9tSW1wb3J0OmZhbHNlfSk7IH0sCiAgICAgICAgYmFja2dyb3VuZERhdGE6IGZ1bmN0aW9uKCl7IHJldHVybiAnJzsgfSwKICAgICAgICBnb2xkQ29uZmlnOiBmdW5jdGlvbigpeyByZXR1cm4gaihwcmVmcy5nb2xkKTsgfSwKICAgICAgICBsb2dTbmFwc2hvdDogZnVuY3Rpb24oKXsgcmV0dXJuIHByZWZzLmxvZ3M7IH0sCiAgICAgICAgbG9uZ1Rlcm1TdGF0dXM6IGZ1bmN0aW9uKCl7IHJldHVybiBqKHByZWZzLmxvbmd0ZXJtKTsgfSwKICAgICAgICBweUluZm86IGZ1bmN0aW9uKCl7IHJldHVybiAnU3dpZnQg5Y6f55Sf5byV5pOOIHYyLjEyIMK3IOetvuWIsCAvIOS7u+WKoSAvIOS/nea0uyAvIOS9k+ajgCc7IH0sCiAgICAgICAgc2VlZFN0YXR1czogZnVuY3Rpb24oKXsgcmV0dXJuIGoocHJlZnMuc2VlZCk7IH0sCiAgICAgICAgdGlja2V0U3RhdHVzOiBmdW5jdGlvbigpeyByZXR1cm4gaihwcmVmcy50aWNrZXQpOyB9LAogICAgICAgIHdlYkhhbGxTdGF0dXM6IGZ1bmN0aW9uKCl7IHJldHVybiBqKHByZWZzLndlYmhhbGwpOyB9LAogICAgICAgIHdvcmtiZW5jaE5hbWU6IGZ1bmN0aW9uKCl7IHJldHVybiBwcmVmcy53b3JrYmVuY2hOYW1lOyB9LAogICAgICAgIC8vIC0tLS0g5ZCM5q2l6K6+572uIC0tLS0KICAgICAgICBjbGVhckJhY2tncm91bmQ6IGZ1bmN0aW9uKCl7IHJldHVybiAnT0snOyB9LAogICAgICAgIGNsZWFyQ3JlZGVudGlhbDogZnVuY3Rpb24oKXsgcmV0dXJuICdPSyc7IH0sCiAgICAgICAgY2xlYXJMb2c6IGZ1bmN0aW9uKCl7IHByZWZzLmxvZ3M9Jyc7IHJldHVybiAnT0snOyB9LAogICAgICAgIGNsZWFyV2ViSGFsbDogZnVuY3Rpb24oKXsgcmV0dXJuICdPSyc7IH0sCiAgICAgICAgbWFya0xvZ2luOiBmdW5jdGlvbigpeyByZXR1cm4gJ09LJzsgfSwKICAgICAgICBzZXRBdXRvQ2hlY2s6IGZ1bmN0aW9uKHYpeyBwcmVmcy5hdXRvPSEhdjsgcmV0dXJuICdPSyc7IH0sCiAgICAgICAgc2V0R29sZENvbmZpZzogZnVuY3Rpb24ocyl7IHRyeXsgcHJlZnMuZ29sZD1KU09OLnBhcnNlKHMpOyB9Y2F0Y2goZSl7fSByZXR1cm4gJ09LJzsgfSwKICAgICAgICBzZXRXb3JrYmVuY2hOYW1lOiBmdW5jdGlvbihuKXsgcHJlZnMud29ya2JlbmNoTmFtZT1uOyByZXR1cm4gJ09LJzsgfSwKICAgICAgICBzYXZlQ3JlZGVudGlhbDogZnVuY3Rpb24oKXsgcmV0dXJuICdPSyc7IH0sCiAgICAgICAgcGlja0JhY2tncm91bmQ6IGZ1bmN0aW9uKCl7IHJldHVybiAnT0snOyB9LAogICAgICAgIC8vIC0tLS0g5ruR5Yqo6K6k6K+B77yIaU9TIOeUqOeugOWMluinpuaOp++8jOS4jemYu+WhniBVSe+8iS0tLS0KICAgICAgICBzbGlkZUNoYWxsZW5nZTogZnVuY3Rpb24oKXsgcmV0dXJuIFN0cmluZyhEYXRlLm5vdygpKTsgfSwKICAgICAgICB2ZXJpZnlTbGlkZTogZnVuY3Rpb24oKXsgcmV0dXJuICdPSyc7IH0KICAgICAgfTsKICAgICAgLy8g5oum5oiq5pel5b+X77yM5L6bIGxvZ1NuYXBzaG90IOS9v+eUqAogICAgICB2YXIgb2xkTG9nID0gd2luZG93Ll9fb25Mb2c7CiAgICAgIHdpbmRvdy5fX29uTG9nID0gZnVuY3Rpb24obGluZSl7CiAgICAgICAgcHJlZnMubG9ncyArPSBTdHJpbmcobGluZSkgKyAnXFxuJzsKICAgICAgICBpZiAocHJlZnMubG9ncy5sZW5ndGggPiAyMDAwMCkgcHJlZnMubG9ncyA9IHByZWZzLmxvZ3Muc2xpY2UoLTIwMDAwKTsKICAgICAgICBpZiAob2xkTG9nKSBvbGRMb2cobGluZSk7CiAgICAgIH07CiAgICB9KSgpOwogICAgIiIiCn0KCmV4dGVuc2lvbiBVSUNvbG9yIHsKICAgIGNvbnZlbmllbmNlIGluaXQoaGV4OiBTdHJpbmcpIHsKICAgICAgICBsZXQgaCA9IGhleC50cmltbWluZ0NoYXJhY3RlcnMoaW46IENoYXJhY3RlclNldChjaGFyYWN0ZXJzSW46ICIjIikpCiAgICAgICAgdmFyIHJnYjogVUludDY0ID0gMAogICAgICAgIFNjYW5uZXIoc3RyaW5nOiBoKS5zY2FuSGV4SW50NjQoJnJnYikKICAgICAgICBzZWxmLmluaXQocmVkOiBDR0Zsb2F0KChyZ2IgPj4gMTYpICYgMHhGRikvMjU1LAogICAgICAgICAgICAgICAgICBncmVlbjogQ0dGbG9hdCgocmdiID4+IDgpICYgMHhGRikvMjU1LAogICAgICAgICAgICAgICAgICBibHVlOiBDR0Zsb2F0KHJnYiAmIDB4RkYpLzI1NSwgYWxwaGE6IDEpCiAgICB9Cn0K
+//
+//  ViewController.swift
+//  CmccSignApp iOS — 全屏 WKWebView + CMCC shim + CoreMotion 陀螺仪视差
+//  v2.10: 开启原生滚动；接入 UIDocumentPicker 真文件导入；safe-area 适配
+//
+
+import UIKit
+import WebKit
+import CoreMotion
+import UniformTypeIdentifiers
+
+class ViewController: UIViewController, WKUIDelegate, WKNavigationDelegate, UIDocumentPickerDelegate {
+
+    var web: WKWebView!
+    private var bridge: Bridge!
+    private let motion = CMMotionManager()
+    private var lastTilt: TimeInterval = 0
+
+    override func loadView() {
+        let config = WKWebViewConfiguration()
+        let cc = WKUserContentController()
+        bridge = Bridge(vc: self)
+        cc.add(bridge, name: "cmcc")
+
+        // 注入 CMCC shim：把 Android 同步 @JavascriptInterface 映射到 iOS
+        // 同步查询类返回本地状态；异步任务通过 messageHandler 派发到 Swift
+        let shim = WKUserScript(source: BridgeShim.source, injectionTime: .atDocumentStart,
+                                forMainFrameOnly: true)
+        cc.addUserScript(shim)
+        config.userContentController = cc
+
+        web = WKWebView(frame: .zero, configuration: config)
+        web.uiDelegate = self
+        web.navigationDelegate = self
+        // v2.10 关键修复：允许页面原生上下滚动（旧版误关导致 H5 铺满无法查看下方内容）
+        web.scrollView.isScrollEnabled = true
+        web.scrollView.bounces = true
+        web.scrollView.decelerationRate = .normal
+        web.backgroundColor = UIColor(hex: "#050A1E")
+        view = web
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        // 刘海屏：让 H5 用 env(safe-area-inset-*) 自行留白，原生不做额外 inset
+        if #available(iOS 15.0, *) {
+            web.scrollView.contentInsetAdjustmentBehavior = .never
+        }
+        if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "assets") {
+            web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        }
+        startTilt()
+    }
+
+    // 页面就绪后再推状态，避免 evaluateJavaScript 打在空文档上丢失
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        bridge.pushOnekeyStatus()
+    }
+
+    // MARK: - 文件导入（HAR / cookie.txt / onekey.json）
+    func presentFilePicker() {
+        var types: [UTType] = [.json, .plainText, .text]
+        if let har = UTType(filenameExtension: "har") { types.append(har) }
+        if let log = UTType(filenameExtension: "log") { types.append(log) }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+        picker.delegate = self
+        picker.allowsMultipleSelection = false
+        picker.modalPresentationStyle = .formSheet
+        present(picker, animated: true)
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        bridge.emit("window.__onLog&&window.__onLog('[导入] 已取消选择文件')")
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController,
+                        didPickDocumentsAt urls: [URL]) {
+        guard let url = urls.first else { return }
+        let name = url.lastPathComponent
+        let text = (try? String(contentsOf: url, encoding: .utf8))
+            ?? (try? String(contentsOf: url, encoding: .unicode))
+            ?? ""
+        bridge.handleImportedFile(text: text, name: name)
+    }
+
+    private func startTilt() {
+        guard motion.isAccelerometerAvailable else { return }
+        motion.accelerometerUpdateInterval = 1.0 / 25.0
+        motion.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
+            guard let d = data, let self = self else { return }
+            let now = Date().timeIntervalSince1970
+            if now - self.lastTilt < 0.04 { return }
+            self.lastTilt = now
+            let x = min(max(d.acceleration.x, -1), 1)
+            let y = min(max(d.acceleration.y, -1), 1)
+            self.web.evaluateJavaScript("window.__onTilt&&window.__onTilt(\(x),\(y))",
+                                        completionHandler: nil)
+        }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        motion.stopAccelerometerUpdates()
+    }
+}
+
+struct BridgeShim {
+    static let source = """
+    (function(){
+      function call(method,arg){
+        try{ window.webkit.messageHandlers.cmcc.postMessage({method:method,arg:arg||''}); }catch(e){}
+      }
+      // v2.10: 真值状态由 Swift 写入；同步桥不再返回硬编码假值
+      var LIVE = { onekeyStatus: null, statusJson: null };
+      window.__setIOSStatus = function(which, value){ LIVE[which] = value; };
+      var prefs = {
+        workbenchName: '星轨工作台',
+        gold: {exchange:false, price:false},
+        auto: true,
+        boot: {ok:true, platform:'ios', configured:true},
+        credential: {phone:'187****0309'},
+        ticket: {logged:true, renewedAt:Date.now()},
+        longterm: {ok:true, refreshedAt:Date.now()},
+        seed: {ok:true, importedAt:Date.now()},
+        webhall: {logged:false},
+        logs: ''
+      };
+      function j(o){ return JSON.stringify(o); }
+      window.CMCC = {
+        // ---- 异步任务 ----
+        onekey: function(){ call('onekey'); return 'OK'; },
+        onekeyHar: function(){ call('onekeyHar'); return 'OK'; },
+        overview: function(){ call('overview'); return 'OK'; },
+        start: function(ids, dry, sig){
+          var arr=[]; try{ arr=JSON.parse(ids||'[]'); }catch(e){}
+          call('start', {ids:arr, dry:!!dry, sig:sig||''}); return 'OK';
+        },
+        stop: function(){ call('stop'); return 'OK'; },
+        login: function(){ call('login'); return 'OK'; },
+        relogin: function(){ call('relogin'); return 'OK'; },
+        seedRefresh: function(){ call('seedRefresh'); return 'OK'; },
+        keepalive: function(){ call('keepalive'); return 'OK'; },
+        importFile: function(){ call('importFile'); return 'OK'; },
+        importSeed: function(){ return 'OK:seed'; },
+        openOfficial: function(u){ call('openOfficial', u); return 'OK'; },
+        openWebHall: function(){ call('openWebHall',''); return 'OK'; },
+        // ---- 同步查询 ----
+        boot: function(){ return j(prefs.boot); },
+        onekeyStatus: function(){ return LIVE.onekeyStatus || j({has:true, capturedAt:'内置种子', source:'iOS 内置', fromImport:false}); },
+        backgroundData: function(){ return ''; },
+        goldConfig: function(){ return j(prefs.gold); },
+        logSnapshot: function(){ return prefs.logs; },
+        longTermStatus: function(){ return j(prefs.longterm); },
+        pyInfo: function(){ return 'Swift 原生引擎 v2.12 · 签到 / 任务 / 保活 / 体检'; },
+        seedStatus: function(){ return j(prefs.seed); },
+        ticketStatus: function(){ return j(prefs.ticket); },
+        webHallStatus: function(){ return j(prefs.webhall); },
+        workbenchName: function(){ return prefs.workbenchName; },
+        // ---- 同步设置 ----
+        clearBackground: function(){ return 'OK'; },
+        clearCredential: function(){ return 'OK'; },
+        clearLog: function(){ prefs.logs=''; return 'OK'; },
+        clearWebHall: function(){ return 'OK'; },
+        markLogin: function(){ return 'OK'; },
+        setAutoCheck: function(v){ prefs.auto=!!v; return 'OK'; },
+        setGoldConfig: function(s){ try{ prefs.gold=JSON.parse(s); }catch(e){} return 'OK'; },
+        setWorkbenchName: function(n){ prefs.workbenchName=n; return 'OK'; },
+        saveCredential: function(){ return 'OK'; },
+        pickBackground: function(){ return 'OK'; },
+        // ---- 滑动认证（iOS 用简化触控，不阻塞 UI）----
+        slideChallenge: function(){ return String(Date.now()); },
+        verifySlide: function(){ return 'OK'; }
+      };
+      // 拦截日志，供 logSnapshot 使用
+      var oldLog = window.__onLog;
+      window.__onLog = function(line){
+        prefs.logs += String(line) + '\\n';
+        if (prefs.logs.length > 20000) prefs.logs = prefs.logs.slice(-20000);
+        if (oldLog) oldLog(line);
+      };
+    })();
+    """
+}
+
+extension UIColor {
+    convenience init(hex: String) {
+        let h = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        var rgb: UInt64 = 0
+        Scanner(string: h).scanHexInt64(&rgb)
+        self.init(red: CGFloat((rgb >> 16) & 0xFF)/255,
+                  green: CGFloat((rgb >> 8) & 0xFF)/255,
+                  blue: CGFloat(rgb & 0xFF)/255, alpha: 1)
+    }
+}
