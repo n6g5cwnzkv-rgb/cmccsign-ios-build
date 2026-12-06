@@ -105,8 +105,13 @@ class OnekeyService {
         }
         guard !entries.isEmpty else { return (false, "未识别到 HAR 请求条目（请导入 SSL 解密后的 HAR）") }
         let paths = [Self.pFee, Self.pQry, Self.pScore]
-        let reqKey = okConf?["reqKey"] as? String ?? "bAIgvwAuA4tbDr9d"
-        let iv = okConf?["iv"] as? String ?? "9791027341711819"
+        /* v2.11：AES 常量是公开算法参数（Android 版亦硬编码），必须内建，
+           不能依赖 seed.json —— 仓库脱敏版把 iv 清空，旧代码据此构造 AES 直接失败。 */
+        let reqKey = "bAIgvwAuA4tbDr9d"
+        let respKey = "GS7VelkJl5IT1uwQ"
+        let tokKey = reqKey
+        let iv = "9791027341711819"
+        let salt = "Leadeon/SecurityOrganization"
         guard let aes = try? AES128CBC(key: reqKey, iv: iv) else { return (false, "密钥格式异常") }
         for e in entries {
             let req = e["request"] as? [String: Any] ?? [:]
@@ -136,13 +141,13 @@ class OnekeyService {
                 "source": "HAR 导入（iOS 自动解出 template）",
                 "host": Self.host,
                 "cookie": clean,
-                "ua": ua.isEmpty ? (okConf?["ua"] as? String ?? "") : ua,
-                "xqen": okConf?["xqen"] as? String ?? "2",
+                "ua": ua.isEmpty ? "ChinaMobile/12.5.8 (iPhone; iOS 27.3; Scale/3.00)" : ua,
+                "xqen": "2",
                 "reqKey": reqKey,
-                "respKey": okConf?["respKey"] as? String ?? "GS7VelkJl5IT1uwQ",
-                "tokKey": okConf?["tokKey"] as? String ?? reqKey,
+                "respKey": respKey,
+                "tokKey": tokKey,
                 "iv": iv,
-                "salt": okConf?["salt"] as? String ?? "Leadeon/SecurityOrganization",
+                "salt": salt,
                 "template": tpl
             ]
             guard let out = try? JSONSerialization.data(withJSONObject: conf, options: [.prettyPrinted]) else { break }
@@ -186,24 +191,27 @@ class OnekeyService {
         } ?? "{\"has\":false}"
     }
 
-    /// 从 seed.json 里的明文密钥构造 AES（与 Python 常量一致）
-    private func aes(req: Bool) throws -> AES128CBC {
-        let key = req ? (okConf?["reqKey"] as? String ?? "bAIgvwAuA4tbDr9d")
-                      : (okConf?["respKey"] as? String ?? "GS7VelkJl5IT1uwQ")
-        let iv = okConf?["iv"] as? String ?? "9791027341711819"
-        return try AES128CBC(key: key, iv: iv)
+    /* v2.11：AES 常量内建（与 Android Python 版一致），不依赖可能被脱敏清空的 seed 字段 */
+    private static let reqKey = "bAIgvwAuA4tbDr9d"
+    private static let respKey = "GS7VelkJl5IT1uwQ"
+    private static let tokKey = "bAIgvwAuA4tbDr9d"
+    private static let iv = "9791027341711819"
+    private static let salt = "Leadeon/SecurityOrganization"
+
+    func aes(req: Bool) throws -> AES128CBC {
+        let key = req ? Self.reqKey : Self.respKey
+        return try AES128CBC(key: key, iv: Self.iv)
     }
 
     private func tokAES() throws -> AES128CBC {
-        return try AES128CBC(key: okConf?["tokKey"] as? String ?? "bAIgvwAuA4tbDr9d",
-                             iv: okConf?["iv"] as? String ?? "9791027341711819")
+        return try AES128CBC(key: Self.tokKey, iv: Self.iv)
     }
 
     /// 复现 CHINA MOBILE 私有签名头
     private func headers(url: String, plain: String, ts: String, nonce: String) throws -> [String: String] {
         guard let t = tpl, let xk = t["xk"] as? String else { throw CryptoError.invalidKey }
         let path = url.replacingOccurrences(of: "https://\(Self.host)", with: "")
-        let salt = okConf?["salt"] as? String ?? "Leadeon/SecurityOrganization"
+        let salt = Self.salt
         let tokenData = try tokAES().encrypt("\(xk)_\(path)_\(ts)_\(nonce)".data(using: .utf8)!)
         let token = tokenData.base64EncodedString()
         let xs = md5Hex("\(url)_\(plain)_\(salt)")
