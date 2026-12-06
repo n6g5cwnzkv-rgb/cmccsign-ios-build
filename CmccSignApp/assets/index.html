@@ -351,15 +351,15 @@
   /* 面板：HUD 描边 + 顶部霓虹光条 + 角标 */
   .glass{background:var(--glass);border:1px solid var(--line);
     box-shadow:var(--shadow),inset 0 1px 0 rgba(160,220,255,.08)}
-  .glass::after{background:linear-gradient(90deg,var(--accent),var(--accent2),var(--accent3));
-    height:2px;opacity:.95;box-shadow:0 0 12px rgba(57,230,255,.7)}
+  .glass::after{background:linear-gradient(90deg,transparent,var(--accent),var(--accent2),transparent);
+    height:1px;opacity:.35;box-shadow:none}
   .glass.tint{background:linear-gradient(155deg,rgba(18,30,66,.66),rgba(24,16,58,.58))}
   .ttl .en{color:var(--ink3);letter-spacing:1.6px}
   .badge{background:linear-gradient(100deg,var(--accent),var(--accent2));color:#04122A;
     font-weight:800;box-shadow:0 0 12px rgba(57,230,255,.35)}
   .badge.soft{background:rgba(20,34,68,.7);color:var(--ink2);border:1px solid var(--line);box-shadow:none}
   .link{color:var(--accent);text-shadow:0 0 8px rgba(57,230,255,.4)}
-  .hr{background:linear-gradient(90deg,transparent,rgba(90,180,255,.30),transparent)}
+  .hr{background:linear-gradient(90deg,transparent,rgba(90,180,255,.12),transparent)}
   /* hero */
   .hi{text-shadow:0 0 18px rgba(57,230,255,.35)}
   .hi span{color:var(--accent);text-shadow:0 0 12px rgba(57,230,255,.8)}
@@ -396,7 +396,7 @@
   .ring .rb{stroke:rgba(90,160,255,.16)}
   .ringwrap .rp{font-family:"DIN Alternate",Consolas,monospace;text-shadow:0 0 12px rgba(57,230,255,.5)}
   .ringwrap .rl{color:var(--ink3)}
-  .ulrow{color:var(--ink2);border-bottom:1px dashed rgba(120,205,255,.18)}
+  .ulrow{color:var(--ink2);border-bottom:1px solid rgba(120,205,255,.07)}
   .ulrow b{color:#DCEEFF;font-family:Consolas,monospace}
   .bar{background:rgba(90,160,255,.14)}
   .bar i{background:linear-gradient(90deg,var(--accent),var(--accent3));
@@ -431,7 +431,7 @@
   .ok{color:#63EFC0}.err{color:#FF8FC0}.warnc{color:#FFD27A}
   .blue{color:#7FC9FF}.gray{color:#5F77A2}
   /* 表单 */
-  .kv{border-bottom:1px dashed rgba(120,205,255,.18)}
+  .kv{border-bottom:1px solid rgba(120,205,255,.07)}
   .kv .k{color:var(--ink2)} .kv .v{color:#EAF6FF}
   .switch input{accent-color:var(--accent)}
   label{color:var(--ink2)}
@@ -502,20 +502,23 @@
   .ok-refresh{display:flex;gap:8px;margin:12px 0 6px}
   .ok-refresh button{flex:1;font-size:11.5px;padding:10px 6px}
   .ok-src{font-size:10px;color:var(--ink3);text-align:center;margin-bottom:6px}
-  /* ===== 玻璃滑动 Dock（v2.9：修复脱离底部 + 滚动卡死） ===== */
-  footer{position:fixed;left:8px;right:8px;bottom:0;z-index:30;
-    background:rgba(10,20,48,.52) !important;
-    backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px) saturate(1.5);
-    border-top:1px solid rgba(120,205,255,.28) !important;border-radius:20px 20px 0 0;
-    box-shadow:0 -8px 30px rgba(2,6,26,.55) !important;margin:0;
-    padding:7px 6px calc(7px + env(safe-area-inset-bottom))}
-  /* v2.11：选中指示改成按钮底部细条，不再是大色块 */
-  .dock-pill{position:absolute;left:14px;bottom:7px;width:26px;height:3px;
-    border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));
-    box-shadow:0 0 8px rgba(57,230,255,.55);
-    transition:transform .28s cubic-bezier(.22,1,.36,1);pointer-events:none;z-index:0}
-  footer button{position:relative;z-index:1;background:transparent !important}
-  footer button.on{color:var(--accent);background:transparent !important;text-shadow:0 0 10px rgba(57,230,255,.5)}
+  /* ===== 底部悬浮胶囊 Dock（v2.14：精致化，去掉大色块与硬边） ===== */
+  footer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));
+    width:min(340px,calc(100% - 32px));z-index:30;
+    background:linear-gradient(100deg,rgba(16,28,58,.62),rgba(20,14,48,.6)) !important;
+    backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);
+    border:1px solid rgba(120,205,255,.18) !important;border-radius:22px !important;
+    box-shadow:0 10px 34px rgba(2,6,26,.6),inset 0 1px 0 rgba(180,225,255,.1) !important;margin:0;
+    padding:6px 8px;gap:4px}
+  /* 选中态：柔和的圆形光点，取代突兀的色块/长条 */
+  .dock-pill{display:none}
+  footer button{position:relative;z-index:1;background:transparent !important;border-radius:16px;
+    padding:6px 2px;transition:color .22s ease,transform .22s ease}
+  footer button svg{opacity:.72;transition:opacity .22s ease,transform .22s ease}
+  footer button.on{color:var(--accent);background:transparent !important;text-shadow:none}
+  footer button.on svg{opacity:1;transform:translateY(-1px);filter:drop-shadow(0 2px 6px rgba(57,230,255,.5))}
+  footer button.on::after{content:"";position:absolute;left:50%;bottom:1px;transform:translateX(-50%);
+    width:4px;height:4px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
   /* ===== 立体立绘 ===== */
   .mascot{width:120px;height:180px;object-fit:contain;object-position:center bottom;
     filter:drop-shadow(0 0 18px rgba(57,230,255,.4)) drop-shadow(0 10px 18px rgba(2,6,26,.6))}
@@ -914,9 +917,11 @@
         自动续期 / 启动时显示票据状态（每 30 分钟滑动续期）</label>
       <div class="actions">
         <button class="primary" onclick="onekeyRefresh()">⚡ 一键查直连</button>
-        <button class="blueb" onclick="relogin()">↻ 刷新登录态</button>
+        <button class="blueb" onclick="ssoRefresh()">↻ 一键登录/续期</button>
+        <button class="ghost" onclick="relogin()">刷新票据</button>
         <button class="ghost" onclick="onekeyHar()">✦ 更新查模板</button>
       </div>
+      <div class="tiny" style="margin-top:6px">抓一次含 SSO 登录的 HAR 导入后即可长期自动续期，无需反复抓包。</div>
       <div class="actions" style="margin-top:6px">
         <button class="ghost" onclick="keepalive()">⟳ 立即保活</button>
       </div>
@@ -1862,6 +1867,12 @@ function startNow(ids, dry, sig){
 }
 function stopRun(){ try { CMCC.stop(); logLine("[已请求停止] 当前项跑完即收工", "warnc"); } catch(e){} }
 
+function ssoRefresh(){
+  if (G.running){ toast("上一轮还在跑"); return; }
+  try { CMCC.ssoRefresh(); } catch(e){ toast("桥接失败：" + e); return; }
+  toast("正在自动换票（无需抓包）…");
+  switchView('func');
+}
 function relogin(){
   if (G.running){ toast("上一轮还在跑"); return; }
   if (!G.boot.configured){ toast("请先到「我的」粘贴 cookie.txt + state.json"); switchView('mine'); return; }
