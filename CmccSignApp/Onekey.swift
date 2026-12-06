@@ -85,6 +85,28 @@ class OnekeyService {
 
     func reload() { loadSeed() }
 
+    /// SSO 换票后更新 wxCookie（合并旧字段，保留新下发的核心票据）
+    func setWxCookie(_ new: [String: String]) {
+        var c = wxCookie
+        for (k, v) in new { OnekeyService.setCookieValue(&c, key: k, value: v) }
+        wxCookie = c
+        // 同步落盘，避免重启丢登录态
+        guard FileManager.default.fileExists(atPath: Self.importURL.path),
+              let raw = try? Data(contentsOf: Self.importURL),
+              var j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] else { return }
+        j["wxCookie"] = wxCookie
+        if let out = try? JSONSerialization.data(withJSONObject: j, options: [.prettyPrinted]) {
+            try? out.write(to: Self.importURL, options: .atomic)
+        }
+    }
+
+    static func setCookieValue(_ cookie: inout String, key: String, value: String) {
+        let parts = cookie.components(separatedBy: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+        var out = parts.filter { !$0.hasPrefix(key + "=") }
+        out.insert("\(key)=\(value)", at: 0)
+        cookie = out.joined(separator: "; ")
+    }
+
     /// 直接载入 onekey.json / seed.json 文本
     func importJSON(_ text: String) -> Bool {
         guard let d = text.data(using: .utf8),
