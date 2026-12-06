@@ -55,6 +55,7 @@ class ViewController: UIViewController, WKUIDelegate, WKNavigationDelegate, UIDo
     // 页面就绪后再推状态，避免 evaluateJavaScript 打在空文档上丢失
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         bridge.pushOnekeyStatus()
+        bridge.pushSSOStatus()
     }
 
     // MARK: - 文件导入（HAR / cookie.txt / onekey.json）
@@ -111,12 +112,12 @@ struct BridgeShim {
         try{ window.webkit.messageHandlers.cmcc.postMessage({method:method,arg:arg||''}); }catch(e){}
       }
       // v2.10: 真值状态由 Swift 写入；同步桥不再返回硬编码假值
-      var LIVE = { onekeyStatus: null, statusJson: null };
+      var LIVE = { onekeyStatus: null, statusJson: null, ssoStatus: null };
       window.__setIOSStatus = function(which, value){ LIVE[which] = value; };
       var prefs = {
         workbenchName: '星轨工作台',
         gold: {exchange:false, price:false},
-        auto: true,
+        auto: (localStorage.getItem('cmcc_auto') !== '0'),
         boot: {ok:true, platform:'ios', configured:true},
         credential: {phone:'187****0309'},
         ticket: {logged:true, renewedAt:Date.now()},
@@ -140,6 +141,8 @@ struct BridgeShim {
         relogin: function(){ call('relogin'); return 'OK'; },
         seedRefresh: function(){ call('seedRefresh'); return 'OK'; },
         keepalive: function(){ call('keepalive'); return 'OK'; },
+        ssoRefresh: function(){ call('ssoRefresh'); return 'OK'; },
+        ssoHarImport: function(t){ call('ssoHarImport', t || ''); return 'OK'; },
         importFile: function(){ call('importFile'); return 'OK'; },
         importSeed: function(){ return 'OK:seed'; },
         openOfficial: function(u){ call('openOfficial', u); return 'OK'; },
@@ -150,10 +153,10 @@ struct BridgeShim {
         backgroundData: function(){ return ''; },
         goldConfig: function(){ return j(prefs.gold); },
         logSnapshot: function(){ return prefs.logs; },
-        longTermStatus: function(){ return j(prefs.longterm); },
-        pyInfo: function(){ return 'Swift 原生引擎 v2.12 · 签到 / 任务 / 保活 / 体检'; },
+        longTermStatus: function(){ return LIVE.ssoStatus || j(prefs.longterm); },
+        pyInfo: function(){ return 'Swift 原生引擎 v2.14 · 签到 / 任务 / 保活 / SSO 自动续期'; },
         seedStatus: function(){ return j(prefs.seed); },
-        ticketStatus: function(){ return j(prefs.ticket); },
+        ticketStatus: function(){ var t = {}; for (var k in prefs.ticket) t[k]=prefs.ticket[k]; t.autoRenew = !!prefs.auto; return j(t); },
         webHallStatus: function(){ return j(prefs.webhall); },
         workbenchName: function(){ return prefs.workbenchName; },
         // ---- 同步设置 ----
@@ -162,7 +165,7 @@ struct BridgeShim {
         clearLog: function(){ prefs.logs=''; return 'OK'; },
         clearWebHall: function(){ return 'OK'; },
         markLogin: function(){ return 'OK'; },
-        setAutoCheck: function(v){ prefs.auto=!!v; return 'OK'; },
+        setAutoCheck: function(v){ prefs.auto=!!v; try{ localStorage.setItem('cmcc_auto', v?'1':'0'); }catch(e){} return 'OK'; },
         setGoldConfig: function(s){ try{ prefs.gold=JSON.parse(s); }catch(e){} return 'OK'; },
         setWorkbenchName: function(n){ prefs.workbenchName=n; return 'OK'; },
         saveCredential: function(){ return 'OK'; },
