@@ -167,9 +167,9 @@ struct BridgeShim {
         setWorkbenchName: function(n){ prefs.workbenchName=n; return 'OK'; },
         saveCredential: function(){ return 'OK'; },
         pickBackground: function(){ return 'OK'; },
-        // ---- 滑动认证（iOS 用简化触控，不阻塞 UI）----
+        // ---- 滑动认证（iOS 简化：返回 OK:<签名>，H5 finishAuth 要求 OK: 前缀）----
         slideChallenge: function(){ return String(Date.now()); },
-        verifySlide: function(){ return 'OK'; }
+        verifySlide: function(c){ return 'OK:ios-' + (c || Date.now()); }
       };
       // 拦截日志，供 logSnapshot 使用
       var oldLog = window.__onLog;
