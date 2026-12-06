@@ -92,7 +92,7 @@ class Bridge: NSObject, WKScriptMessageHandler {
 
     /// 统一派发原生自动化任务：后台执行，日志回推 H5，结束后触发对应回调
     private func withEngine(_ work: @escaping (AutoEngine) -> Void, done: String?) {
-        let e = AutoEngine(cookie: onekey.authCookie(), ua: onekey.authUA())
+        let e = AutoEngine(cookie: onekey.authCookie(), ua: onekey.authUA(), wxLogin: onekey.hasWxLogin())
         e.onLog = { [weak self] line in
             guard let self = self else { return }
             self.emit("window.__onLog&&window.__onLog(" + JSONObject.quote(line) + ")")
