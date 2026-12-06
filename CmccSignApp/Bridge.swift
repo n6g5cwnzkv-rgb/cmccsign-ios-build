@@ -17,7 +17,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
 
     init(vc: ViewController) {
         self.vc = vc
-        // SSOService 读取当前 wxCookie 用
+        super.init()
+        // SSOService 读取当前 wxCookie 用（super.init 后才能捕获 self）
         OnekeyAuth.currentCookieBlock = { [weak self] in self?.onekey.authCookie() ?? "" }
         sso.onLog = { [weak self] line in
             self?.emit("window.__onLog&&window.__onLog(" + JSONObject.quote(line) + ")")
