@@ -48,18 +48,125 @@ class OnekeyService {
     private var seed: [String: Any]?
     private var okConf: [String: Any]?
     private var tpl: [String: Any]?
+    private var fromImport = false
+
+    /// 用户导入的凭证落盘位置（App 沙盒 Documents，不上传）
+    static var importURL: URL {
+        let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        return d.appendingPathComponent("onekey.json")
+    }
 
     init() {
         loadSeed()
     }
 
     func loadSeed() {
-        guard let url = Bundle.main.url(forResource: "seed", withExtension: "json", subdirectory: "assets"),
-              let raw = try? Data(contentsOf: url),
+        // 优先用户导入的 onekey.json，其次内置 seed.json
+        let imported = Self.importURL
+        let useImported = FileManager.default.fileExists(atPath: imported.path)
+        let url: URL? = useImported ? imported
+            : Bundle.main.url(forResource: "seed", withExtension: "json", subdirectory: "assets")
+        guard let u = url,
+              let raw = try? Data(contentsOf: u),
               let j = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] else { return }
         seed = j
-        okConf = j["onekey"] as? [String: Any]
-        tpl = okConf?["template"] as? [String: Any]
+        let conf = j["onekey"] as? [String: Any] ?? j
+        okConf = conf
+        tpl = conf["template"] as? [String: Any]
+        // 只有有效模板才算就绪（脱敏模板 xk 为空 → 视为未配置）
+        fromImport = useImported && hasTemplate()
+    }
+
+    func reload() { loadSeed() }
+
+    /// 直接载入 onekey.json / seed.json 文本
+    func importJSON(_ text: String) -> Bool {
+        guard let d = text.data(using: .utf8),
+              var j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return false }
+        let conf = j["onekey"] as? [String: Any] ?? j
+        guard let t = conf["template"] as? [String: Any], !(t["xk"] as? String ?? "").isEmpty else {
+            return false
+        }
+        // 统一存成 onekey.json 格式（顶层即 onekey 配置）
+        if j["onekey"] == nil { j = conf }
+        guard let out = try? JSONSerialization.data(withJSONObject: j, options: [.prettyPrinted]) else { return false }
+        try? out.write(to: Self.importURL, options: .atomic)
+        loadSeed()
+        return hasTemplate()
+    }
+
+    /// 从 HAR 解出一键查密文请求里的 template + cookie 并落盘
+    func importHAR(_ text: String) -> (ok: Bool, summary: String) {
+        var entries: [[String: Any]] = []
+        if let d = text.data(using: .utf8),
+           let doc = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {
+            let log = doc["log"] as? [String: Any] ?? doc
+            entries = (log["entries"] as? [[String: Any]]) ?? (doc["entries"] as? [[String: Any]]) ?? []
+        }
+        guard !entries.isEmpty else { return (false, "未识别到 HAR 请求条目（请导入 SSL 解密后的 HAR）") }
+        let paths = [Self.pFee, Self.pQry, Self.pScore]
+        let reqKey = okConf?["reqKey"] as? String ?? "bAIgvwAuA4tbDr9d"
+        let iv = okConf?["iv"] as? String ?? "9791027341711819"
+        guard let aes = try? AES128CBC(key: reqKey, iv: iv) else { return (false, "密钥格式异常") }
+        for e in entries {
+            let req = e["request"] as? [String: Any] ?? [:]
+            let url = req["url"] as? String ?? ""
+            guard url.contains(Self.host), paths.contains(where: { url.contains($0) }) else { continue }
+            guard let body = ((req["postData"] as? [String: Any])?["text"] as? String), !body.isEmpty,
+                  let cipher = Data(base64Encoded: body) else { continue }
+            guard let plain = try? aes.decrypt(cipher),
+                  let tpl = (try? JSONSerialization.jsonObject(with: plain)) as? [String: Any],
+                  !(tpl["xk"] as? String ?? "").isEmpty else { continue }
+            // 提取 cookie
+            var cookie = ""
+            if let hs = req["headers"] as? [[String: Any]] {
+                for h in hs where (h["name"] as? String ?? "").lowercased() == "cookie" {
+                    cookie = h["value"] as? String ?? ""
+                }
+            }
+            let clean = Self.cleanCookieStatic(cookie)
+            var ua = ""
+            if let hs = req["headers"] as? [[String: Any]] {
+                for h in hs where (h["name"] as? String ?? "").lowercased() == "user-agent" {
+                    ua = h["value"] as? String ?? ""
+                }
+            }
+            let conf: [String: Any] = [
+                "capturedAt": Self.nowString(),
+                "source": "HAR 导入（iOS 自动解出 template）",
+                "host": Self.host,
+                "cookie": clean,
+                "ua": ua.isEmpty ? (okConf?["ua"] as? String ?? "") : ua,
+                "xqen": okConf?["xqen"] as? String ?? "2",
+                "reqKey": reqKey,
+                "respKey": okConf?["respKey"] as? String ?? "GS7VelkJl5IT1uwQ",
+                "tokKey": okConf?["tokKey"] as? String ?? reqKey,
+                "iv": iv,
+                "salt": okConf?["salt"] as? String ?? "Leadeon/SecurityOrganization",
+                "template": tpl
+            ]
+            guard let out = try? JSONSerialization.data(withJSONObject: conf, options: [.prettyPrinted]) else { break }
+            try? out.write(to: Self.importURL, options: .atomic)
+            loadSeed()
+            let tel = tpl["tel"] as? String ?? ""
+            let masked = tel.count >= 7 ? String(tel.prefix(3)) + "****" + String(tel.suffix(4)) : tel
+            return (true, "凭证已更新：\(masked) · Cookie \(clean.split(separator: ";").count) 段")
+        }
+        return (false, "该 HAR 中未找到含 SSL 解密请求体的一键查密文请求")
+    }
+
+    private static func cleanCookieStatic(_ c: String) -> String {
+        let keep = ["qwhd_center_router", "QWHD_SESSION_TOKEN", "yx",
+                    "jsessionid-cmcc", "grayscale", "JSESSIONID", "UID",
+                    "Comment", "ticketID"]
+        let parts = c.components(separatedBy: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { keep.contains($0.components(separatedBy: "=").first ?? "") }
+        return parts.joined(separator: "; ")
+    }
+
+    private static func nowString() -> String {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return f.string(from: Date())
     }
 
     func hasTemplate() -> Bool {
@@ -72,7 +179,7 @@ class OnekeyService {
     func statusJSON() -> String {
         let d: [String: Any] = [
             "has": hasTemplate(), "capturedAt": capturedAt(),
-            "source": okConf?["source"] as? String ?? "", "fromImport": false
+            "source": okConf?["source"] as? String ?? "", "fromImport": fromImport
         ]
         return (try? JSONSerialization.data(withJSONObject: d, options: [])).flatMap {
             String(data: $0, encoding: .utf8)
