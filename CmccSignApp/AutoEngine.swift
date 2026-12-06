@@ -22,15 +22,17 @@ class AutoEngine {
     private var dry = false
     private let cookie: String
     private let userAgent: String
+    private let wxLogin: Bool
     private var writes = 0
     private var okCount = 0
     private var failCount = 0
     private var skipCount = 0
     private var netCount = 0
 
-    init(cookie: String, ua: String?) {
+    init(cookie: String, ua: String?, wxLogin: Bool = false) {
         self.cookie = cookie
         self.userAgent = (ua?.isEmpty == false) ? ua! : Self.ua
+        self.wxLogin = wxLogin
     }
 
     func stop() { stopped = true }
@@ -140,7 +142,13 @@ class AutoEngine {
             log("  登录有效" + (name.isEmpty ? "" : " · \(name)"))
             return true
         }
-        log("  登录态失效：\(msg(r))")
+        if !wxLogin {
+            log("  登录态失效：当前 Cookie 不是 wx.10086.cn 登录态")
+            log("  处理：抓包时打开「中国移动APP签到页」，导含 /qwhdhub/api/mark/ 请求的 HAR")
+        } else {
+            log("  登录态失效：\(msg(r))")
+            log("  处理：Cookie 可能过期，重新抓包导入")
+        }
         return false
     }
 
@@ -153,7 +161,7 @@ class AutoEngine {
 
     func overview() {
         log("== 只读体检 · Swift 原生引擎 ==")
-        guard !cookie.isEmpty else { log("  未找到登录 Cookie：请到「我的」导入 HAR"); return }
+        guard !cookie.isEmpty else { log("  未找到登录 Cookie：请到「我的」导入含签到页请求的 HAR"); return }
         guard validate() else { return }
         let st = post("/mark31/markstatus", [:], write: false)
         let cal = data(st)["markstatus"] as? [[String: Any]] ?? []
@@ -173,7 +181,7 @@ class AutoEngine {
 
     func keepalive() {
         log("== 票据保活 ==")
-        guard !cookie.isEmpty else { log("  未找到登录 Cookie：请到「我的」导入 HAR"); return }
+        guard !cookie.isEmpty else { log("  未找到登录 Cookie：请到「我的」导入含签到页请求的 HAR"); return }
         if !validate() { log("  保活失败：登录态失效，请重新导入 HAR"); return }
         let r = post("/mark31/markstatus", [:], write: false)
         if isOK(r) || r["code"] == nil { log("  保活完成，票据已续期") }
@@ -395,6 +403,7 @@ class AutoEngine {
         log("  已选任务：\(ids.joined(separator: ", "))")
         guard !cookie.isEmpty else {
             log("  未找到登录 Cookie：请到「我的」导入 HAR / cookie.txt")
+            log("  需含 wx.10086.cn 签到页请求（/qwhdhub/api/mark/*）")
             return
         }
         guard validate() else { return }
