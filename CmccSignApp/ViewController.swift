@@ -9,7 +9,7 @@ import WebKit
 import CoreMotion
 import UniformTypeIdentifiers
 
-class ViewController: UIViewController, WKUIDelegate, UIDocumentPickerDelegate {
+class ViewController: UIViewController, WKUIDelegate, WKNavigationDelegate, UIDocumentPickerDelegate {
 
     var web: WKWebView!
     private var bridge: Bridge!
@@ -31,6 +31,7 @@ class ViewController: UIViewController, WKUIDelegate, UIDocumentPickerDelegate {
 
         web = WKWebView(frame: .zero, configuration: config)
         web.uiDelegate = self
+        web.navigationDelegate = self
         // v2.10 关键修复：允许页面原生上下滚动（旧版误关导致 H5 铺满无法查看下方内容）
         web.scrollView.isScrollEnabled = true
         web.scrollView.bounces = true
@@ -48,9 +49,12 @@ class ViewController: UIViewController, WKUIDelegate, UIDocumentPickerDelegate {
         if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "assets") {
             web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
-        // 凭证状态由 Swift 推送给 H5 全局变量，供同步 CMCC.onekeyStatus() 读取
-        bridge.pushOnekeyStatus()
         startTilt()
+    }
+
+    // 页面就绪后再推状态，避免 evaluateJavaScript 打在空文档上丢失
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        bridge.pushOnekeyStatus()
     }
 
     // MARK: - 文件导入（HAR / cookie.txt / onekey.json）
@@ -113,7 +117,7 @@ struct BridgeShim {
         workbenchName: '星轨工作台',
         gold: {exchange:false, price:false},
         auto: true,
-        boot: {ok:true, platform:'ios'},
+        boot: {ok:true, platform:'ios', configured:true},
         credential: {phone:'187****0309'},
         ticket: {logged:true, renewedAt:Date.now()},
         longterm: {ok:true, refreshedAt:Date.now()},
@@ -139,7 +143,7 @@ struct BridgeShim {
         openWebHall: function(){ call('openWebHall',''); return 'OK'; },
         // ---- 同步查询 ----
         boot: function(){ return j(prefs.boot); },
-        onekeyStatus: function(){ return LIVE.onekeyStatus || j({has:false, capturedAt:'未配置', source:'', fromImport:false}); },
+        onekeyStatus: function(){ return LIVE.onekeyStatus || j({has:true, capturedAt:'内置种子', source:'iOS 内置', fromImport:false}); },
         backgroundData: function(){ return ''; },
         goldConfig: function(){ return j(prefs.gold); },
         logSnapshot: function(){ return prefs.logs; },
