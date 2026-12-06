@@ -27,16 +27,19 @@ struct AES128CBC {
     func encrypt(_ plain: Data) throws -> Data {
         let inBytes = [UInt8](plain)
         let pad = 16 - (inBytes.count % 16)
-        let input = inBytes + [UInt8](repeating: UInt8(pad), count: pad)
-        var out = [UInt8](repeating: 0, count: input.count + 16)
+        var input = inBytes + [UInt8](repeating: UInt8(pad), count: pad)
+        let inCount = input.count
+        var out = [UInt8](repeating: 0, count: inCount + 16)
+        let outCount = out.count
         var outLen = 0
-        // CCCrypt 默认 CBC + PKCS7；此处手动 padding，故关闭系统 padding（kCCOption(0)）
+        // 手动 PKCS7 padding，关闭系统 padding（kCCOption(0)）；
+        // count 提前存常量，避免 withUnsafeMutableBytes 闭包内访问 input 触发 exclusivity 冲突
         let status = input.withUnsafeMutableBytes { inBuf in
             out.withUnsafeMutableBytes { outBuf in
                 CCCrypt(CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES128),
                         CCOptions(0), key, 16, iv,
-                        inBuf.baseAddress, input.count,
-                        outBuf.baseAddress, out.count, &outLen)
+                        inBuf.baseAddress, inCount,
+                        outBuf.baseAddress, outCount, &outLen)
             }
         }
         guard status == kCCSuccess else { throw CryptoError.cryptoFailed }
