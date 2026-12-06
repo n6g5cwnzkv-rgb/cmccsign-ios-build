@@ -1,0 +1,2272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050A1E">
+<title>移动签到终端 · 星轨工作台</title>
+<style>
+  :root{
+    /* v2.2 科技梦幻：深空底 + 电光青 / 星紫 / 品红霓虹 */
+    --accent:#39E6FF; --accent2:#8B7BFF; --accent3:#FF62D0;
+    --ink:#EAF4FF; --ink2:#9CB6DC; --ink3:#6C84B0;
+    --glass:rgba(12,22,52,.56); --glass2:rgba(12,22,52,.34);
+    --line:rgba(120,205,255,.30);
+    --shadow:0 12px 38px rgba(2,6,26,.62), inset 0 0 0 1px rgba(90,180,255,.07), 0 0 22px rgba(57,230,255,.06);
+    --blur:18px; --radius:20px; --alpha:.56;
+    --glow:0 0 14px rgba(57,230,255,.55);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden}
+  body{
+    color:var(--ink);font-size:14px;line-height:1.6;
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    background:#050A1E;padding-bottom:calc(78px + env(safe-area-inset-bottom));
+    min-height:100vh;letter-spacing:.2px;
+  }
+  /* ---------- 背景层：深空渐变 / 星点 / 网格 / 扫描线 / 自定义图 ---------- */
+  #bg{position:fixed;inset:0;z-index:-2;overflow:hidden;background:#050A1E}
+  #bgGrad{position:absolute;inset:0;transition:background .5s}
+  /* 科技网格底纹（所有预设共用） */
+  #bgGrad::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(rgba(90,160,255,.055) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(90,160,255,.055) 1px,transparent 1px);
+    background-size:38px 38px;
+    -webkit-mask-image:linear-gradient(180deg,transparent,#000 22%,#000 82%,transparent);
+    mask-image:linear-gradient(180deg,transparent,#000 22%,#000 82%,transparent)}
+  body[data-preset="nebula"] #bgGrad{ /* 星云紫青 */
+    background:radial-gradient(circle at 14% 8%,rgba(80,90,255,.55),transparent 46%),
+      radial-gradient(circle at 88% 12%,rgba(57,230,255,.32),transparent 44%),
+      radial-gradient(circle at 62% 92%,rgba(255,98,208,.28),transparent 52%),
+      linear-gradient(165deg,#070D26,#0A1638 55%,#120A30)}
+  body[data-preset="aurora"] #bgGrad{ /* 极光 */
+    background:radial-gradient(circle at 20% 6%,rgba(57,230,255,.42),transparent 50%),
+      radial-gradient(circle at 82% 78%,rgba(120,120,255,.42),transparent 50%),
+      radial-gradient(circle at 50% 50%,rgba(60,255,200,.14),transparent 60%),
+      linear-gradient(170deg,#04101F,#062033 58%,#0A1130)}
+  body[data-preset="deep"] #bgGrad{ /* 深空 */
+    background:radial-gradient(circle at 78% 10%,rgba(139,123,255,.45),transparent 48%),
+      radial-gradient(circle at 12% 88%,rgba(57,230,255,.22),transparent 50%),
+      linear-gradient(165deg,#04071A,#080E28 60%,#0C0A26)}
+  body[data-preset="cyber"] #bgGrad{ /* 赛博品红 */
+    background:radial-gradient(circle at 16% 10%,rgba(255,98,208,.42),transparent 48%),
+      radial-gradient(circle at 86% 20%,rgba(57,230,255,.36),transparent 46%),
+      radial-gradient(circle at 60% 94%,rgba(139,123,255,.34),transparent 54%),
+      linear-gradient(160deg,#120726,#1A0A34 55%,#08132E)}
+  #bgImg{position:absolute;inset:0;background-size:cover;background-position:center;
+    background-repeat:no-repeat;opacity:0;transition:opacity .5s}
+  #bgImg.on{opacity:1}
+  #bgShade{position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(4,8,24,.35),rgba(4,8,24,.55));
+    backdrop-filter:blur(1px);-webkit-backdrop-filter:blur(1px)}
+  /* 星点 / 数据流粒子 */
+  .petals{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .petal{position:absolute;top:-8%;font-size:13px;opacity:.7;color:var(--accent);
+    text-shadow:0 0 8px currentColor;
+    animation:fall linear infinite;will-change:transform}
+  @keyframes fall{
+    0%{transform:translate(0,-10vh) rotate(0deg);opacity:0}
+    10%{opacity:.85}
+    100%{transform:translate(24px,112vh) rotate(240deg);opacity:0}}
+  .spark{position:absolute;width:3px;height:3px;border-radius:50%;
+    background:#BFF4FF;box-shadow:0 0 9px 3px rgba(57,230,255,.75);
+    animation:tw 3s ease-in-out infinite}
+  @keyframes tw{0%,100%{opacity:.2;transform:scale(.6)}50%{opacity:1;transform:scale(1.4)}}
+  /* 缓慢下移的全息扫描线 */
+  .scan{position:absolute;left:0;right:0;height:120px;pointer-events:none;opacity:.30;
+    background:linear-gradient(180deg,transparent,rgba(57,230,255,.13) 48%,transparent);
+    animation:scan 9s linear infinite}
+  @keyframes scan{0%{transform:translateY(-140px)}100%{transform:translateY(105vh)}}
+
+  /* ---------- 顶部 dock：默认全透明，自定义背景贯穿；可在「外观」切回磨砂 ---------- */
+  header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;
+    padding:11px 14px 10px;background:transparent;
+    border-bottom:1px solid rgba(255,255,255,.30)}
+  header .ht,header .hs{text-shadow:0 1px 6px rgba(255,255,255,.95),0 0 2px rgba(255,255,255,.9)}
+  body[data-dock="glass"] header{background:var(--glass);
+    backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));
+    border-bottom:1px solid var(--line);box-shadow:0 3px 18px rgba(160,120,190,.1)}
+  .logo{width:38px;height:38px;flex:0 0 auto;filter:drop-shadow(0 3px 8px rgba(255,127,182,.45))}
+  .htxt{flex:1;min-width:0}
+  .ht{font-weight:900;font-size:16px;letter-spacing:1.5px;color:var(--ink);white-space:nowrap}
+  .ht em{font-style:normal;color:#fff;font-size:10px;background:var(--accent);
+    padding:1px 7px;border-radius:9px;margin-left:5px;vertical-align:2px;letter-spacing:.5px}
+  .hs{color:var(--ink2);font-size:10px;letter-spacing:1.2px;margin-top:1px}
+  .lamp{width:11px;height:11px;flex:0 0 auto;border-radius:50%;background:#6FE3A8;
+    box-shadow:0 0 10px #6FE3A8;animation:blink 2.4s infinite}
+  @keyframes blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+  .lamp.off{background:#FF8A8A;box-shadow:0 0 10px #FF8A8A}
+
+  main{padding:13px 12px 0;max-width:760px;margin:0 auto}
+  .view{display:none;animation:fadeUp .35s ease both}
+  .view.on{display:block}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+  /* ---------- 玻璃面板 ---------- */
+  .glass{position:relative;border-radius:var(--radius);padding:14px;margin-bottom:13px;
+    background:var(--glass);border:1px solid var(--line);box-shadow:var(--shadow);
+    backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));overflow:hidden}
+  .glass::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;
+    background:linear-gradient(90deg,var(--accent),var(--accent3),var(--accent2));
+    opacity:.9}
+  .glass.tint{background:linear-gradient(150deg,rgba(255,255,255,.72),rgba(255,235,247,.5))}
+  .ttl{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    font-weight:800;font-size:12.5px;letter-spacing:1px;color:var(--ink)}
+  .ttl .en{font-weight:500;font-size:9.5px;color:var(--ink3);letter-spacing:1.3px;margin-left:6px}
+  .badge{font-size:9.5px;color:#fff;background:var(--accent);padding:2px 9px;border-radius:10px;
+    letter-spacing:.5px;white-space:nowrap}
+  .badge.soft{background:rgba(255,255,255,.75);color:var(--ink2);border:1px solid var(--line)}
+  .dim{color:var(--ink2);font-size:11px;line-height:1.7}
+  .tiny{color:var(--ink3);font-size:10px;line-height:1.6}
+  .link{color:var(--accent);cursor:pointer;font-weight:700;font-size:11px}
+  .hr{height:1px;background:linear-gradient(90deg,transparent,rgba(160,130,190,.25),transparent);margin:11px 0}
+
+  /* ---------- 首页 hero ---------- */
+  .hero{display:flex;align-items:center;gap:8px;padding:15px 14px 12px}
+  .hero .hello{flex:1;min-width:0}
+  .hi{font-size:20px;font-weight:900;letter-spacing:1px;color:var(--ink);
+    text-shadow:0 2px 0 rgba(255,255,255,.9)}
+  .hi span{color:var(--accent)}
+  .hdate{font-size:11px;color:var(--ink2);margin-top:3px}
+  .hchip{display:inline-flex;align-items:center;gap:5px;margin-top:8px;
+    background:rgba(255,255,255,.72);border:1px solid var(--line);
+    padding:4px 10px;border-radius:12px;font-size:10.5px;color:var(--ink2)}
+  .hchip b{color:var(--ink)}
+  .mascot{width:126px;height:150px;flex:0 0 auto;animation:floaty 4.5s ease-in-out infinite;
+    filter:drop-shadow(0 8px 12px rgba(190,140,200,.28))}
+  @keyframes floaty{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-9px) rotate(1.5deg)}}
+
+  .notice{display:flex;gap:8px;align-items:flex-start;background:rgba(255,246,225,.85);
+    border:1px solid rgba(255,205,120,.7);border-radius:14px;padding:9px 11px;
+    font-size:10.5px;color:#8A6A35;line-height:1.65;margin-bottom:12px}
+
+  /* v2.4：紧凑排版数据块可点详情 */
+  .tk{cursor:pointer;transition:filter .16s ease,transform .16s ease}
+  .tk:hover{filter:brightness(1.10)}
+  .tk:active{transform:scale(.992)}
+  /* ---------- 余额大卡 ---------- */
+  .money{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .money .big{font-size:37px;font-weight:900;letter-spacing:-1px;line-height:1;
+    background:linear-gradient(100deg,var(--accent),#B46CFF);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .money .cur{font-size:17px;font-weight:800;color:var(--accent);padding-bottom:4px}
+  .money .unit{font-size:10.5px;color:var(--ink2);padding-bottom:5px}
+  .stat2{display:flex;gap:9px;margin-top:12px}
+  .stat2 > div{flex:1;min-width:0;background:rgba(255,255,255,.62);
+    border:1px solid var(--line);border-radius:14px;padding:9px 10px}
+  .stat2 .k{font-size:10px;color:var(--ink2)}
+  .stat2 .v{font-size:17px;font-weight:800;color:var(--ink);margin-top:2px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .plan{margin-top:10px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .plan .pname{font-size:12.5px;font-weight:800;color:var(--ink)}
+  .plan .tagx{font-size:9.5px;color:#fff;background:linear-gradient(100deg,var(--accent3),var(--accent2));
+    padding:2px 9px;border-radius:10px}
+  .upd{font-size:10px;color:var(--ink3);margin-top:8px}
+
+  /* ---------- 按钮 ---------- */
+  .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  button{font-family:inherit;font-size:12px;border:1px solid rgba(255,255,255,.9);
+    background:rgba(255,255,255,.72);color:var(--ink);padding:9px 10px;cursor:pointer;
+    border-radius:13px;transition:.18s;box-shadow:0 3px 10px rgba(160,120,190,.1)}
+  button:active{transform:scale(.96)}
+  button.primary{background:linear-gradient(100deg,var(--accent),var(--accent3));
+    border-color:transparent;color:#fff;font-weight:800;
+    box-shadow:0 6px 16px rgba(255,127,182,.35)}
+  button.blueb{background:linear-gradient(100deg,var(--accent2),#9ED5FF);border-color:transparent;
+    color:#fff;font-weight:800}
+  button.ghost{background:transparent;color:var(--ink2);border-color:rgba(160,130,190,.3);
+    box-shadow:none;font-size:11px}
+  button.danger{background:rgba(255,235,238,.8);color:#D25A6E;border-color:rgba(255,150,165,.5)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .actions button{flex:1 1 0;min-width:0}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+  .btnrow button{flex:1 1 0;min-width:0}
+
+  /* ---------- 用量 ---------- */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .grid2 .glass{margin-bottom:0}
+  .flowcard{display:flex;align-items:center;gap:12px;margin-top:9px}
+  .ring{width:104px;height:104px;flex:0 0 auto;transform:rotate(-90deg)}
+  .ring circle{fill:none;stroke-width:10;stroke-linecap:round}
+  .ring .rb{stroke:rgba(255,255,255,.85)}
+  .ring .rf{stroke:url(#rg);stroke-dasharray:301.6;stroke-dashoffset:301.6;
+    transition:stroke-dashoffset .8s ease}
+  .ringwrap{position:relative;width:104px;height:104px;flex:0 0 auto}
+  .ringwrap .rtxt{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;line-height:1.15}
+  .ringwrap .rp{font-size:19px;font-weight:900;color:var(--ink)}
+  .ringwrap .rl{font-size:9px;color:var(--ink2)}
+  .uselist{flex:1;min-width:0}
+  .ulrow{display:flex;justify-content:space-between;gap:6px;font-size:11px;
+    color:var(--ink2);padding:4px 0;border-bottom:1px dashed rgba(160,130,190,.22)}
+  .ulrow:last-child{border-bottom:0}
+  .ulrow b{color:var(--ink);font-size:12.5px}
+  .bar{height:9px;border-radius:8px;background:rgba(255,255,255,.85);overflow:hidden;margin-top:10px}
+  .bar i{display:block;height:100%;border-radius:8px;
+    background:linear-gradient(90deg,var(--accent2),var(--accent3));transition:width .7s}
+  .miniv{font-size:25px;font-weight:900;color:var(--ink);line-height:1.1;margin-top:7px}
+  .miniv small{font-size:11px;color:var(--ink2);font-weight:600;margin-left:3px}
+
+  /* ---------- 权益 ---------- */
+  .rights{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:11px}
+  .rbtn{background:rgba(255,255,255,.7);border:1px solid var(--line);border-radius:16px;
+    padding:10px 3px;text-align:center;cursor:pointer;transition:.18s}
+  .rbtn:active{transform:scale(.95)}
+  .rbtn .ic{font-size:23px;line-height:1.2;display:block;
+    filter:drop-shadow(0 3px 5px rgba(190,140,200,.35))}
+  .rbtn .nm{font-size:11px;font-weight:800;color:var(--ink);margin-top:4px}
+  .rbtn .sb{font-size:9px;color:var(--ink2);margin-top:1px}
+  .bean{display:flex;align-items:center;gap:8px;margin-top:11px;
+    background:linear-gradient(100deg,rgba(255,225,140,.55),rgba(255,190,220,.5));
+    border:1px solid var(--line);border-radius:14px;padding:9px 11px}
+  .bean .bnum{font-size:20px;font-weight:900;color:#B4712F}
+
+  /* ---------- 任务芯片 ---------- */
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+  .chip{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.65);
+    border:1px solid var(--line);padding:8px 11px;font-size:11.5px;color:var(--ink2);
+    border-radius:14px;cursor:pointer;transition:.16s}
+  .chip .dot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--ink3)}
+  .chip.on{color:var(--ink);border-color:var(--accent);font-weight:700;
+    background:linear-gradient(100deg,rgba(255,127,182,.2),rgba(199,155,255,.18));
+    box-shadow:0 3px 12px rgba(255,127,182,.2)}
+  .chip.on .dot{background:var(--accent);border-color:var(--accent);
+    box-shadow:0 0 8px var(--accent)}
+  .chip.off{opacity:.45;border-style:dashed;cursor:not-allowed}
+
+  .acct{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.62);
+    border:1px solid var(--line);border-radius:15px;padding:10px;margin-top:10px}
+  .acct .who{flex:1;min-width:0}
+  .nm2{font-size:13px;font-weight:800}
+  .mt2{font-size:10.5px;color:var(--ink2);margin-top:2px}
+  .st{font-size:10px;color:#2E9E6B;background:rgba(120,235,180,.25);
+    border:1px solid rgba(90,200,150,.5);padding:3px 9px;border-radius:10px;white-space:nowrap}
+  .st.off{color:#D25A6E;background:rgba(255,180,190,.25);border-color:rgba(255,140,160,.5)}
+  .ticket{display:flex;align-items:center;gap:8px;margin-top:9px;padding:10px 11px;
+    background:rgba(255,255,255,.62);border:1px solid var(--line);border-radius:14px;
+    font-size:11px;color:var(--ink2);cursor:pointer}
+  .ticket .led{width:9px;height:9px;border-radius:50%;flex:0 0 auto;background:var(--ink3)}
+  .ticket.ok{border-color:rgba(90,200,150,.55)} .ticket.ok .led{background:#5FD6A0;box-shadow:0 0 8px #5FD6A0}
+  .ticket.warn{border-color:rgba(255,190,90,.7);color:#A57825} .ticket.warn .led{background:#FFC46B}
+  .ticket.expired{border-color:rgba(255,130,150,.6);color:#D25A6E} .ticket.expired .led{background:#FF8A8A}
+
+  .logcard pre{margin:9px 0 0;background:rgba(255,255,255,.6);border:1px solid var(--line);
+    border-radius:13px;padding:10px;max-height:36vh;min-height:110px;overflow:auto;
+    font-family:Consolas,Menlo,monospace;font-size:10.5px;line-height:1.6;
+    white-space:pre-wrap;word-break:break-all;color:var(--ink)}
+  .ok{color:#2E9E6B}.err{color:#D25A6E}.warnc{color:#B37A20}.blue{color:#5C7FD6}.gray{color:var(--ink3)}
+
+  /* ---------- 我的：时间线 ---------- */
+  .kv{display:flex;justify-content:space-between;gap:10px;align-items:center;
+    padding:9px 0;border-bottom:1px dashed rgba(160,130,190,.25);font-size:11.5px}
+  .kv:last-child{border-bottom:0}
+  .kv .k{color:var(--ink2)}
+  .kv .v{font-weight:800;color:var(--ink);text-align:right;word-break:break-all}
+  .kv .v small{font-weight:500;color:var(--ink3);font-size:10px}
+  .switch{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--ink);
+    margin:12px 0 3px;cursor:pointer;font-weight:700}
+  .switch input{width:auto;flex:0 0 auto;accent-color:var(--accent);width:18px;height:18px}
+
+  label{display:block;font-size:10.5px;color:var(--ink2);margin:11px 0 5px;font-weight:700}
+  input,textarea{width:100%;background:rgba(255,255,255,.75);color:var(--ink);
+    border:1px solid var(--line);border-radius:12px;padding:10px;font-size:12px;
+    font-family:inherit;outline:none}
+  textarea{font-family:Consolas,Menlo,monospace;font-size:11px;line-height:1.5;min-height:58px;resize:vertical}
+  input:focus,textarea:focus{border-color:var(--accent)}
+  .slider{display:flex;align-items:center;gap:9px;margin-top:9px;font-size:10.5px;color:var(--ink2)}
+  .slider input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+  .slider b{width:42px;text-align:right;color:var(--ink);font-size:11px}
+  .swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+  .sw{width:38px;height:38px;border-radius:12px;border:2px solid rgba(255,255,255,.9);
+    cursor:pointer;box-shadow:0 3px 9px rgba(160,120,190,.22);transition:.18s}
+  .sw.on{outline:2px solid var(--ink);outline-offset:2px;transform:scale(1.06)}
+  .preset{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+  .preset button{flex:1 1 0;min-width:70px;font-size:11px;padding:9px 4px}
+  .preset button.on{outline:2px solid var(--accent);outline-offset:1px;font-weight:800}
+
+  /* ---------- 底部 dock：默认全透明 ---------- */
+  footer{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;gap:6px;
+    padding:8px 12px calc(8px + env(safe-area-inset-bottom));
+    background:transparent;border-top:1px solid rgba(255,255,255,.30)}
+  footer button{text-shadow:0 1px 5px rgba(255,255,255,.95)}
+  body[data-dock="glass"] footer{background:var(--glass);
+    backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));
+    border-top:1px solid var(--line);box-shadow:0 -4px 20px rgba(160,120,190,.12)}
+  footer button{flex:1 1 0;min-width:0;font-size:10.5px;padding:7px 2px;border-radius:15px;
+    display:flex;flex-direction:column;align-items:center;gap:2px;border-color:transparent;
+    background:transparent;box-shadow:none;color:var(--ink2)}
+  footer button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;
+    stroke-linecap:round;stroke-linejoin:round}
+  footer button.on{color:var(--accent);font-weight:800;
+    background:linear-gradient(100deg,rgba(255,127,182,.18),rgba(199,155,255,.16))}
+  footer button.on svg{filter:drop-shadow(0 2px 5px rgba(255,127,182,.5))}
+
+  /* ---------- 弹层 ---------- */
+  .mask{position:fixed;inset:0;z-index:60;background:rgba(70,45,90,.42);
+    backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+    display:flex;align-items:flex-end;justify-content:center}
+  .mask.hidden{display:none}
+  .sheet{width:100%;max-width:760px;max-height:88vh;overflow:auto;
+    padding:17px 15px calc(20px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,rgba(255,250,254,.98),rgba(246,238,255,.98));
+    border-radius:26px 26px 0 0;border-top:2px solid var(--accent);
+    box-shadow:0 -8px 30px rgba(120,80,150,.25)}
+  .sheet h3{margin:0 0 6px;font-size:16px;color:var(--ink);letter-spacing:1px}
+  .sheet h3 em{font-style:normal;color:var(--accent)}
+
+  /* 滑动认证 */
+  .track{position:relative;height:56px;margin-top:16px;background:rgba(255,255,255,.8);
+    border:1px solid var(--accent);border-radius:16px;overflow:hidden}
+  .track-fill{position:absolute;left:0;top:0;bottom:0;width:0;
+    background:linear-gradient(90deg,rgba(255,127,182,.22),rgba(199,155,255,.35))}
+  .track-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:var(--ink2);font-size:12px;letter-spacing:2px;pointer-events:none}
+  .knob{position:absolute;left:3px;top:3px;width:48px;height:48px;border-radius:13px;
+    display:flex;align-items:center;justify-content:center;font-size:19px;color:#fff;
+    background:linear-gradient(140deg,var(--accent),var(--accent3));
+    box-shadow:0 4px 14px rgba(255,127,182,.55);cursor:grab;touch-action:none}
+  .knob:active{cursor:grabbing}
+
+  /* ==================== v2.2 科技梦幻 · 统一覆盖层 ====================
+     深色霓虹重定义所有原「樱色玻璃」里硬编码的浅色，保留布局结构。 */
+  header .ht,header .hs{text-shadow:0 0 12px rgba(57,230,255,.35)}
+  body[data-dock="glass"] header{box-shadow:0 3px 20px rgba(2,6,26,.5)}
+  .logo{filter:drop-shadow(0 0 9px rgba(57,230,255,.6))}
+  .ht{letter-spacing:2px}
+  .ht em{background:linear-gradient(100deg,var(--accent),var(--accent2));color:#06122A;
+    box-shadow:0 0 12px rgba(57,230,255,.5);font-weight:900}
+  .lamp{background:#39E6FF;box-shadow:0 0 12px #39E6FF,0 0 22px rgba(57,230,255,.6)}
+  .lamp.off{background:#FF62D0;box-shadow:0 0 12px #FF62D0}
+  /* 面板：HUD 描边 + 顶部霓虹光条 + 角标 */
+  .glass{background:var(--glass);border:1px solid var(--line);
+    box-shadow:var(--shadow),inset 0 1px 0 rgba(160,220,255,.08)}
+  .glass::after{background:linear-gradient(90deg,var(--accent),var(--accent2),var(--accent3));
+    height:2px;opacity:.95;box-shadow:0 0 12px rgba(57,230,255,.7)}
+  .glass.tint{background:linear-gradient(155deg,rgba(18,30,66,.66),rgba(24,16,58,.58))}
+  .ttl .en{color:var(--ink3);letter-spacing:1.6px}
+  .badge{background:linear-gradient(100deg,var(--accent),var(--accent2));color:#04122A;
+    font-weight:800;box-shadow:0 0 12px rgba(57,230,255,.35)}
+  .badge.soft{background:rgba(20,34,68,.7);color:var(--ink2);border:1px solid var(--line);box-shadow:none}
+  .link{color:var(--accent);text-shadow:0 0 8px rgba(57,230,255,.4)}
+  .hr{background:linear-gradient(90deg,transparent,rgba(90,180,255,.30),transparent)}
+  /* hero */
+  .hi{text-shadow:0 0 18px rgba(57,230,255,.35)}
+  .hi span{color:var(--accent);text-shadow:0 0 12px rgba(57,230,255,.8)}
+  .hdate{color:var(--ink2)}
+  .hchip{background:rgba(16,28,62,.7);border:1px solid var(--line);
+    box-shadow:inset 0 0 12px rgba(57,230,255,.08)}
+  .hchip b{color:var(--accent)}
+  .mascot{filter:drop-shadow(0 0 16px rgba(57,230,255,.45)) drop-shadow(0 8px 14px rgba(2,6,26,.6))}
+  .notice{background:linear-gradient(100deg,rgba(16,40,72,.82),rgba(24,20,66,.8));
+    border:1px solid rgba(57,230,255,.35);color:#BFE9FF;
+    box-shadow:0 0 18px rgba(57,230,255,.12)}
+  /* 数字：等宽 + 霓虹 */
+  .money .big{background:linear-gradient(100deg,#7FF4FF,#8B7BFF 55%,#FF8AE0);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    font-family:"DIN Alternate","Roboto Mono",Consolas,monospace;
+    filter:drop-shadow(0 0 12px rgba(57,230,255,.45))}
+  .money .cur{color:var(--accent)}
+  .money .unit{color:var(--ink2)}
+  .stat2 > div{background:rgba(16,28,62,.6);border:1px solid var(--line)}
+  .stat2 .k{color:var(--ink3)}
+  .stat2 .v{color:#EAF6FF;font-family:"DIN Alternate",Consolas,monospace}
+  .plan .pname{color:#DCEEFF}
+  .plan .tagx{background:linear-gradient(100deg,var(--accent2),var(--accent));color:#04122A;font-weight:900}
+  .upd{color:var(--ink3);font-family:Consolas,monospace;font-size:9.5px;letter-spacing:.4px}
+  /* 按钮 */
+  button{background:rgba(20,34,66,.7);color:var(--ink);border:1px solid var(--line);
+    box-shadow:inset 0 1px 0 rgba(160,220,255,.06),0 4px 14px rgba(2,6,26,.35)}
+  button.primary{background:linear-gradient(100deg,#2FD0F5,#8B7BFF);color:#04122A;
+    border-color:transparent;box-shadow:0 6px 20px rgba(57,230,255,.32)}
+  button.blueb{background:linear-gradient(100deg,#6C5BFF,#3FD6FF);border-color:transparent;color:#fff}
+  button.ghost{background:rgba(12,22,52,.35);color:var(--ink2);border-color:rgba(120,205,255,.28);box-shadow:none}
+  button.danger{background:rgba(70,20,50,.6);color:#FF9FC8;border-color:rgba(255,98,208,.4)}
+  /* 用量环 / 条 */
+  .ring .rb{stroke:rgba(90,160,255,.16)}
+  .ringwrap .rp{font-family:"DIN Alternate",Consolas,monospace;text-shadow:0 0 12px rgba(57,230,255,.5)}
+  .ringwrap .rl{color:var(--ink3)}
+  .ulrow{color:var(--ink2);border-bottom:1px dashed rgba(120,205,255,.18)}
+  .ulrow b{color:#DCEEFF;font-family:Consolas,monospace}
+  .bar{background:rgba(90,160,255,.14)}
+  .bar i{background:linear-gradient(90deg,var(--accent),var(--accent3));
+    box-shadow:0 0 12px rgba(57,230,255,.55)}
+  .miniv{color:#EAF6FF;font-family:"DIN Alternate",Consolas,monospace;
+    text-shadow:0 0 14px rgba(57,230,255,.35)}
+  .miniv small{color:var(--ink3)}
+  /* 权益 */
+  .rbtn{background:rgba(18,30,64,.62);border:1px solid var(--line)}
+  .rbtn .ic{filter:drop-shadow(0 0 7px rgba(57,230,255,.55))}
+  .rbtn .nm{color:#DCEEFF}
+  .rbtn .sb{color:var(--ink3)}
+  .bean{background:linear-gradient(100deg,rgba(20,44,76,.7),rgba(36,20,70,.66));
+    border:1px solid rgba(139,123,255,.35)}
+  .bean .bnum{color:#8FF0FF;font-family:"DIN Alternate",Consolas,monospace}
+  /* 芯片 / 台账 */
+  .chip{background:rgba(16,28,62,.6);border:1px solid var(--line);color:var(--ink2)}
+  .chip .dot{border-color:var(--ink3)}
+  .chip.on{color:#EAF6FF;border-color:var(--accent);
+    background:linear-gradient(100deg,rgba(57,230,255,.18),rgba(139,123,255,.16));
+    box-shadow:0 0 14px rgba(57,230,255,.22)}
+  .chip.on .dot{background:var(--accent);border-color:var(--accent);box-shadow:0 0 9px var(--accent)}
+  .acct{background:rgba(16,28,62,.6);border:1px solid var(--line)}
+  .st{color:#7CF0C0;background:rgba(40,200,160,.14);border-color:rgba(80,230,180,.4)}
+  .st.off{color:#FF9FC8;background:rgba(255,98,208,.12);border-color:rgba(255,98,208,.4)}
+  .ticket{background:rgba(16,28,62,.6);border:1px solid var(--line);color:var(--ink2)}
+  .ticket.ok{border-color:rgba(80,230,180,.5)} .ticket.warn{border-color:rgba(255,200,90,.5);color:#FFD98A}
+  .ticket.expired{border-color:rgba(255,98,208,.5);color:#FF9FC8}
+  /* 日志终端 */
+  .logcard pre{background:rgba(4,10,28,.72);border:1px solid rgba(90,160,255,.22);
+    color:#BFE0FF;box-shadow:inset 0 0 20px rgba(57,230,255,.05)}
+  .ok{color:#63EFC0}.err{color:#FF8FC0}.warnc{color:#FFD27A}
+  .blue{color:#7FC9FF}.gray{color:#5F77A2}
+  /* 表单 */
+  .kv{border-bottom:1px dashed rgba(120,205,255,.18)}
+  .kv .k{color:var(--ink2)} .kv .v{color:#EAF6FF}
+  .switch input{accent-color:var(--accent)}
+  label{color:var(--ink2)}
+  input,textarea{background:rgba(10,20,46,.75);color:#EAF6FF;border:1px solid var(--line)}
+  input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 12px rgba(57,230,255,.25)}
+  input::placeholder,textarea::placeholder{color:#5C739E}
+  .slider{color:var(--ink2)} .slider input[type=range]{accent-color:var(--accent)}
+  .slider b{color:var(--accent)}
+  .sw{border:2px solid rgba(120,205,255,.35);box-shadow:0 0 10px rgba(57,230,255,.15)}
+  .sw.on{outline:2px solid var(--accent);box-shadow:0 0 14px rgba(57,230,255,.6)}
+  .preset button.on{outline:2px solid var(--accent);box-shadow:0 0 14px rgba(57,230,255,.3)}
+  /* 底部 dock 保持全透明 */
+  footer button{text-shadow:0 0 8px rgba(57,230,255,.35);color:var(--ink2)}
+  body[data-dock="glass"] footer{box-shadow:0 -4px 22px rgba(2,6,26,.5)}
+  footer button.on{color:var(--accent);
+    background:linear-gradient(100deg,rgba(57,230,255,.16),rgba(139,123,255,.14))}
+  footer button.on svg{filter:drop-shadow(0 0 7px rgba(57,230,255,.7))}
+  /* 弹层 */
+  .mask{background:rgba(2,6,22,.68)}
+  .sheet{background:linear-gradient(180deg,rgba(12,22,52,.98),rgba(9,14,38,.98));
+    border-top:2px solid var(--accent);box-shadow:0 -8px 34px rgba(57,230,255,.18)}
+  .sheet h3{color:#EAF6FF}.sheet h3 em{color:var(--accent)}
+  /* 滑动认证 */
+  .track{background:rgba(10,20,46,.8);border:1px solid var(--accent);
+    box-shadow:inset 0 0 18px rgba(57,230,255,.12)}
+  .track-fill{background:linear-gradient(90deg,rgba(57,230,255,.18),rgba(139,123,255,.32))}
+  .track-label{color:var(--ink2);letter-spacing:3px}
+  .knob{background:linear-gradient(140deg,#2FD0F5,#8B7BFF);color:#04122A;
+    box-shadow:0 0 18px rgba(57,230,255,.6)}
+  /* 数字发光通用 */
+  .mono{font-family:"DIN Alternate",Consolas,"Roboto Mono",monospace;letter-spacing:.5px}
+
+  /* ===== 一键查官方排版卡片 ===== */
+  #okCards{margin-bottom:14px}
+  .okcard{position:relative;cursor:pointer;border-radius:var(--radius);padding:13px 14px 12px;margin-bottom:11px;
+    background:linear-gradient(155deg,rgba(14,28,64,.72),rgba(20,16,54,.62));
+    border:1px solid rgba(120,205,255,.28);box-shadow:0 6px 26px rgba(2,6,26,.42),inset 0 1px 0 rgba(150,225,255,.09);
+    backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));overflow:hidden;
+    transition:transform .18s ease,border-color .18s ease}
+  .okcard:active{transform:scale(.985)}
+  .okcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+    background:linear-gradient(180deg,var(--accent),var(--accent2),var(--accent3));opacity:.9}
+  .ok-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .ok-title{font-size:12.5px;font-weight:800;letter-spacing:.6px;color:var(--ink)}
+  .ok-more{font-size:10.5px;color:var(--accent);white-space:nowrap;opacity:.95}
+  .ok-numrow{display:flex;align-items:baseline;gap:6px;margin:2px 0 6px}
+  .ok-cur{font-size:15px;color:var(--accent);font-weight:800}
+  .ok-num{font-family:"DIN Alternate",Consolas,monospace;font-size:32px;font-weight:900;letter-spacing:1px;
+    background:linear-gradient(100deg,#7FF4FF,#8B7BFF 55%,#FF8AE0);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 12px rgba(57,230,255,.35))}
+  .ok-unit{font-size:11px;color:var(--ink2)}
+  .ok-sub{font-size:11px;color:var(--ink2);margin-bottom:4px}
+  .ok-tip{font-size:10px;color:var(--ink3);line-height:1.6;margin-top:5px}
+  .ok-pack{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:4px 0}
+  .ok-pname{color:var(--ink);font-weight:700}
+  .ok-lb{font-size:10.5px;color:var(--ink3)}
+  .ok-duo{display:flex;gap:10px;margin-top:7px}
+  .ok-duo>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .ok-duo b{font-family:"DIN Alternate",Consolas,monospace;font-size:14px;color:var(--ink);font-weight:800;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ok-duo b.ok-hl{color:var(--accent)}
+  .ok-bar{height:7px;border-radius:6px;background:rgba(120,205,255,.14);overflow:hidden;margin:6px 0 2px}
+  .ok-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--accent),var(--accent2));
+    box-shadow:0 0 12px rgba(57,230,255,.6);transition:width .6s ease}
+  .ok-bar.mag i{background:linear-gradient(90deg,var(--accent3),var(--accent2))}
+  .ok-bar.vio i{background:linear-gradient(90deg,var(--accent2),var(--accent3))}
+  .ok-refresh{display:flex;gap:8px;margin:12px 0 6px}
+  .ok-refresh button{flex:1;font-size:11.5px;padding:10px 6px}
+  .ok-src{font-size:10px;color:var(--ink3);text-align:center;margin-bottom:6px}
+  /* ===== 玻璃滑动 Dock ===== */
+  footer{position:relative;background:rgba(10,20,48,.52) !important;
+    backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px) saturate(1.5);
+    border-top:1px solid rgba(120,205,255,.28) !important;border-radius:20px 20px 0 0;
+    box-shadow:0 -8px 30px rgba(2,6,26,.55) !important;margin:0 8px;padding:7px 6px 9px}
+  .dock-pill{position:absolute;left:6px;top:6px;bottom:8px;width:calc((100% - 12px)/3);
+    border-radius:16px;background:linear-gradient(100deg,rgba(57,230,255,.20),rgba(139,123,255,.16));
+    border:1px solid rgba(120,205,255,.35);box-shadow:0 0 18px rgba(57,230,255,.22),inset 0 1px 0 rgba(200,240,255,.18);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    transition:transform .34s cubic-bezier(.22,1,.36,1);pointer-events:none;z-index:0}
+  footer button{position:relative;z-index:1;background:transparent !important}
+  footer button.on{color:var(--accent);background:transparent !important;text-shadow:0 0 10px rgba(57,230,255,.5)}
+  /* ===== 立体立绘 ===== */
+  .mascot{width:120px;height:180px;object-fit:contain;object-position:center bottom;
+    filter:drop-shadow(0 0 18px rgba(57,230,255,.4)) drop-shadow(0 10px 18px rgba(2,6,26,.6))}
+
+  /* ===== v2.5 全息角色舱：不再是贴图 ===== */
+  .hero{gap:4px;overflow:visible}
+  .hero .hello{padding-left:2px}
+  .charpod{position:relative;width:138px;height:186px;flex:0 0 auto;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;isolation:isolate;
+    perspective:620px;perspective-origin:50% 44%}
+  .pod-stage{position:absolute;inset:0;transform-style:preserve-3d;
+    transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
+    transition:transform .16s ease-out}
+  .pod-vol{position:absolute;left:50%;bottom:16px;width:124px;height:172px;
+    transform:translateX(-50%) translateZ(58px);z-index:4;pointer-events:none;
+    background:linear-gradient(var(--light-angle,125deg),rgba(255,255,255,.20),transparent 46%),
+               radial-gradient(ellipse 64% 34% at 32% 20%,rgba(255,255,255,.12),transparent 72%);
+    mix-blend-mode:screen;opacity:.62;
+    -webkit-mask-image:radial-gradient(ellipse 56% 64% at 50% 46%,#000 38%,transparent 82%);
+    mask-image:radial-gradient(ellipse 56% 64% at 50% 46%,#000 38%,transparent 82%)}
+  .pod-core{position:absolute;left:50%;top:50%;width:112px;height:112px;transform:translate(-50%,-50%) translateZ(-52px);
+    border-radius:50%;z-index:0;
+    background:radial-gradient(circle,rgba(57,230,255,.26) 0%,rgba(139,123,255,.14) 48%,transparent 72%);
+    box-shadow:0 0 34px rgba(57,230,255,.22),inset 0 0 26px rgba(139,123,255,.18);
+    animation:podPulse 3.8s ease-in-out infinite}
+  .pod-ring{position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none;z-index:1}
+  .pod-ring.r1{width:128px;height:128px;margin:-64px 0 0 -64px;
+    border:1px dashed rgba(57,230,255,.55);border-top-color:transparent;
+    border-bottom-color:rgba(255,98,208,.55);animation:podSpin 15s linear infinite}
+  .pod-ring.r2{width:108px;height:108px;margin:-54px 0 0 -54px;
+    border:2px solid rgba(139,123,255,.32);border-left-color:transparent;
+    border-right-color:rgba(57,230,255,.62);animation:podSpinR 9s linear infinite}
+  .pod-grid{position:absolute;left:50%;bottom:14px;width:108px;height:34px;transform:translateX(-50%) translateZ(-46px);
+    border-radius:50%;z-index:0;opacity:.5;
+    background:radial-gradient(ellipse at center,rgba(57,230,255,.30),transparent 70%)}
+  .pod-scan{position:absolute;left:14px;right:14px;height:2px;top:16px;z-index:4;pointer-events:none;transform:translateZ(20px);
+    background:linear-gradient(90deg,transparent,rgba(57,230,255,.85),transparent);
+    box-shadow:0 0 10px rgba(57,230,255,.7);animation:podScan 3.4s linear infinite;opacity:.75}
+  .pod-dot{position:absolute;width:3px;height:3px;border-radius:50%;background:#7FF4FF;transform:translateZ(var(--dz,30px));
+    box-shadow:0 0 8px #39E6FF;z-index:2;animation:podFloat 3s ease-in-out infinite}
+  .pod-dot.d1{left:14px;top:42px;animation-delay:0s} --dz:44px;
+  .pod-dot.d2{right:12px;top:64px;animation-delay:.5s} --dz:66px;
+  .pod-dot.d3{left:20px;bottom:52px;animation-delay:1s} --dz:34px;
+  .pod-dot.d4{right:18px;bottom:38px;animation-delay:1.5s} --dz:56px;
+  .pod-dot.d5{left:50%;top:10px;margin-left:-1px;animation-delay:.8s} --dz:72px;
+  .pod-dot.d6{right:28px;top:30px;animation-delay:1.2s} --dz:48px;
+  .pod-base{position:absolute;left:50%;bottom:8px;transform:translateX(-50%) translateZ(-40px);width:96px;height:12px;
+    border-radius:50%;z-index:2;
+    background:radial-gradient(ellipse,rgba(57,230,255,.55),transparent 72%);filter:blur(3px)}
+  .charpod .mascot{position:absolute;left:50%;bottom:16px;transform:translateX(-50%) translateZ(34px);
+    width:124px;height:172px;object-fit:contain;object-position:center bottom;z-index:3;
+    animation:podMascot 5.2s ease-in-out infinite;
+    -webkit-mask-image:radial-gradient(ellipse 60% 66% at 50% 50%,#000 50%,transparent 86%);
+    mask-image:radial-gradient(ellipse 60% 66% at 50% 50%,#000 50%,transparent 86%);
+    filter:drop-shadow(0 0 16px rgba(57,230,255,.42)) drop-shadow(0 10px 16px rgba(2,6,26,.62))}
+  .charpod:active .mascot{animation:none;transform:translateX(-50%) translateZ(34px) scale(.97)}
+  .pod-hud{position:absolute;left:0;right:0;top:2px;z-index:5;transform:translateZ(74px);display:flex;align-items:center;
+    justify-content:space-between;gap:3px;font-family:"DIN Alternate",Consolas,monospace;font-size:7.5px;
+    letter-spacing:.4px;color:#BFE9FF;pointer-events:none}
+  .pod-hud .pod-code{background:rgba(57,230,255,.12);border:1px solid rgba(57,230,255,.30);
+    border-radius:6px;padding:1px 4px}
+  .pod-hud .pod-name{font-weight:800;color:#EAF4FF;text-shadow:0 0 8px rgba(57,230,255,.6)}
+  .pod-hud .pod-state{color:#7FF4FF}
+  .pod-hud .pod-state i{display:inline-block;width:4px;height:4px;border-radius:50%;
+    background:#5CFFC0;box-shadow:0 0 6px #5CFFC0;margin-right:2px;animation:podBlink 1.8s ease-in-out infinite}
+  .pod-label{position:absolute;left:50%;bottom:0;transform:translateX(-50%) translateZ(62px);z-index:5;
+    white-space:nowrap;font-size:8.5px;color:#BFE9FF;letter-spacing:.3px;
+    background:rgba(10,20,48,.72);border:1px solid rgba(120,205,255,.30);
+    border-radius:9px;padding:2px 8px;pointer-events:none}
+  @keyframes podPulse{0%,100%{opacity:.75;transform:translate(-50%,-50%) translateZ(-52px) scale(.96)}
+    50%{opacity:1;transform:translate(-50%,-50%) translateZ(-52px) scale(1.06)}}
+  @keyframes podSpin{from{transform:translateZ(-30px) rotate(0)}to{transform:translateZ(-30px) rotate(360deg)}}
+  @keyframes podSpinR{from{transform:translateZ(-12px) rotate(0)}to{transform:translateZ(-12px) rotate(-360deg)}}
+  @keyframes podScan{0%{top:12px;opacity:0}12%{opacity:.85}88%{opacity:.7}100%{top:158px;opacity:0}}
+  @keyframes podFloat{0%,100%{transform:translateZ(var(--dz,30px)) translateY(0);opacity:.55}
+    50%{transform:translateZ(var(--dz,30px)) translateY(-7px);opacity:1}}
+  @keyframes podMascot{0%,100%{transform:translateX(-50%) translateZ(34px) translateY(0) rotate(-.6deg)}
+    50%{transform:translateX(-50%) translateZ(34px) translateY(-7px) rotate(.8deg)}}
+  @keyframes podBlink{0%,100%{opacity:1}50%{opacity:.28}}
+  /* ===== 明细弹层 ===== */
+  #okMask .sheet{max-height:78vh;overflow:auto}
+  .okline{display:flex;justify-content:space-between;gap:10px;padding:7px 0;
+    border-bottom:1px solid rgba(120,205,255,.14);font-size:11.5px;color:var(--ink2)}
+  .okline b{color:var(--ink);font-weight:700;text-align:right;max-width:62%;word-break:break-all}
+</style>
+</head>
+<body data-preset="nebula" data-dock="glass">
+
+<div id="bg">
+  <div id="bgGrad"></div>
+  <div id="bgImg"></div>
+  <div id="bgShade"></div>
+  <div class="scan"></div>
+  <div class="petals" id="petals"></div>
+</div>
+
+<header>
+  <!-- v2.2 科技梦幻徽标：全息六边形核心 + 轨道环 -->
+  <svg class="logo" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#39E6FF"/><stop offset="1" stop-color="#8B7BFF"/>
+      </linearGradient>
+    </defs>
+    <g fill="none" stroke="url(#lg)" stroke-width="1.7" opacity=".9">
+      <ellipse cx="24" cy="24" rx="20" ry="8.5" transform="rotate(-28 24 24)"/>
+      <ellipse cx="24" cy="24" rx="20" ry="8.5" transform="rotate(32 24 24)"/>
+    </g>
+    <path d="M24 7 L39 15.5 L39 32.5 L24 41 L9 32.5 L9 15.5 Z"
+          fill="rgba(20,40,90,.55)" stroke="url(#lg)" stroke-width="2"/>
+    <path d="M24 14 L33 19 L33 29 L24 34 L15 29 L15 19 Z"
+          fill="url(#lg)" opacity=".18"/>
+    <circle cx="24" cy="24" r="5.2" fill="url(#lg)"/>
+    <circle cx="24" cy="24" r="2.1" fill="#EAFBFF"/>
+    <circle cx="41" cy="12" r="2" fill="#FF62D0"/>
+    <circle cx="7" cy="35" r="1.6" fill="#39E6FF"/>
+  </svg>
+  <div class="htxt">
+    <div class="ht"><span id="wbTitle">星轨工作台</span></div>
+  </div>
+  <div class="lamp" id="lamp"></div>
+</header>
+
+<main>
+  <!-- ==================== 首页 ==================== -->
+  <section class="view on" id="v-home">
+
+    <div class="glass hero">
+      <div class="hello">
+        <div class="hi" id="greet">早上好，主人<span>♪</span></div>
+        <div class="hdate" id="today" onclick="nextQuote()" style="cursor:pointer" title="点一下换一句动漫语录">读取日期中…</div>
+        <div class="hchip">✦ <span>账号</span> <b id="homePhone">未配置</b> <span>·</span> <b id="homeLink">OFFLINE</b></div>
+      </div>
+      <!-- 全息角色舱「星轨」· 能量核心 + 双轨光环 + 粒子 + HUD，点舱体换装 -->
+      <div class="charpod" id="charpod" onclick="rerollMadoka()" title="点击切换涂装">
+       <div class="pod-stage">
+        <div class="pod-core"></div>
+        <div class="pod-ring r1"></div>
+        <div class="pod-ring r2"></div>
+        <div class="pod-grid"></div>
+        <div class="pod-scan"></div>
+        <span class="pod-dot d1"></span><span class="pod-dot d2"></span>
+        <span class="pod-dot d3"></span><span class="pod-dot d4"></span>
+        <span class="pod-dot d5"></span><span class="pod-dot d6"></span>
+        <div class="pod-base"></div>
+        <img class="mascot" id="madoka" src="portrait/nebula.webp" alt="星轨">
+        <div class="pod-hud">
+          <span class="pod-code">UNIT·07</span>
+          <span class="pod-name">星轨 STELLA</span>
+          <span class="pod-state"><i></i> ONLINE</span>
+        </div>
+        <div class="pod-label" id="madokaHint">星云协议 · 电光青</div>
+        <div class="pod-vol"></div>
+       </div>
+      </div>
+    </div>
+
+    <div id="legacyHome">
+    <div class="notice" id="demoNote" style="display:none">
+      <span>✦</span><span id="demoNoteText">正在从中国移动官方接口获取真实数据…</span>
+    </div>
+
+    <!-- 话费 / 本月消费 / 套餐 -->
+    <div class="glass tint">
+      <div class="ttl"><span>◈ 话费账户 <span class="en">ACCOUNT</span></span>
+        <span class="badge soft" id="dataSrc">本机录入</span></div>
+      <div class="money tk" onclick="okDetail('balance')">
+        <span class="cur">¥</span><span class="big" id="vBalance">--</span>
+        <span class="unit">话费余额 · 点击查看明细</span>
+      </div>
+      <div class="stat2">
+        <div class="tk" onclick="okDetail('bill')"><div class="k">实时话费</div><div class="v" id="vMonth">-- 元</div></div>
+        <div class="tk" onclick="okDetail('bean')"><div class="k" id="vCurFeeK">积分</div><div class="v" id="vCurFee">--</div></div>
+        <div class="tk" onclick="okDetail('bean')"><div class="k">未使用奖品</div><div class="v" id="vPrize">-- 件</div></div>
+      </div>
+      <div class="plan tk" onclick="okDetail('package')"><span class="tagx" id="vPlanTag">套餐</span>
+        <span class="pname" id="vPlan">点击查看主套餐与已订业务</span></div>
+      <div class="upd" id="vUpd">尚未更新 · 数据仅存本机</div>
+      <div class="actions">
+        <button class="primary" onclick="onekeyRefresh()">⚡ 一键查直连</button>
+        <button class="blueb" onclick="refreshLive()">↻ 全量刷新</button>
+      </div>
+    </div>
+
+    <!-- 国内通用流量 -->
+    <div class="glass">
+      <div class="ttl"><span>◈ 国内通用流量 <span class="en">DATA</span></span>
+        <span class="badge" id="flowBadge">--</span></div>
+      <div class="flowcard tk" onclick="okDetail('flow')">
+        <div class="ringwrap">
+          <svg class="ring" viewBox="0 0 120 120">
+            <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#39E6FF"/><stop offset="0.55" stop-color="#8B7BFF"/><stop offset="1" stop-color="#FF62D0"/>
+            </linearGradient></defs>
+            <circle class="rb" cx="60" cy="60" r="48"/>
+            <circle class="rf" id="ringFlow" cx="60" cy="60" r="48"/>
+          </svg>
+          <div class="rtxt"><span class="rp" id="flowPct">0%</span><span class="rl">已使用</span></div>
+        </div>
+        <div class="uselist">
+          <div class="ulrow"><span>总量</span><b id="flowTotal">-- GB</b></div>
+          <div class="ulrow"><span>已用</span><b id="flowUsed">-- GB</b></div>
+          <div class="ulrow"><span>剩余</span><b id="flowLeft" style="color:var(--accent)">-- GB</b></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 定向流量 / 国内通话 -->
+    <div class="grid2" style="margin-bottom:13px">
+      <div class="glass tk" onclick="okDetail('dir')">
+        <div class="ttl"><span>◈ 定向流量</span><span class="badge soft">明细 ›</span></div>
+        <div class="miniv" id="dirLeft">--<small>GB 剩余</small></div>
+        <div class="bar"><i id="dirBar" style="width:0%"></i></div>
+        <div class="tiny" style="margin-top:7px" id="dirText">总量 -- · 已用 --</div>
+      </div>
+      <div class="glass tk" onclick="okDetail('voice')">
+        <div class="ttl"><span>◈ 国内通话</span><span class="badge soft">明细 ›</span></div>
+        <div class="miniv" id="callLeft">--<small>分钟剩余</small></div>
+        <div class="bar"><i id="callBar" style="width:0%"></i></div>
+        <div class="tiny" style="margin-top:7px" id="callText">总量 -- · 已用 --</div>
+      </div>
+    </div>
+
+    <!-- 权益 -->
+    <div class="glass tint">
+      <div class="ttl"><span>◈ 权益中心 <span class="en">BENEFITS</span></span>
+        <span class="badge">可跳转 / 可兑换</span></div>
+      <div class="dim" style="margin-top:5px">跳转到中国移动官方页面（系统浏览器打开，域名白名单已限制）。</div>
+      <div class="rights">
+        <div class="rbtn" onclick="goOfficial('rights')"><span class="ic">🎀</span>
+          <div class="nm">权益中心</div><div class="sb">周周领权益</div></div>
+        <div class="rbtn" onclick="goOfficial('coupon')"><span class="ic">🎫</span>
+          <div class="nm">我的卡券</div><div class="sb" id="couponSb">卡券 / 礼品</div></div>
+        <div class="rbtn" onclick="goOfficial('exchange')"><span class="ic">🎟️</span>
+          <div class="nm">兑换卡券</div><div class="sb">领券中心</div></div>
+        <div class="rbtn" onclick="goOfficial('bean')"><span class="ic">🫘</span>
+          <div class="nm">AI豆</div><div class="sb">签到 / 商城</div></div>
+      </div>
+      <div class="bean tk" onclick="okDetail('bean')">
+        <span style="font-size:22px">✨</span>
+        <div style="flex:1"><div class="tiny">签到专属 AI豆 · 未使用奖品</div>
+          <div class="bnum"><span id="vBean">--</span> <span style="font-size:11px;color:var(--ink2);font-weight:600">豆 · <span id="vPrize2">--</span> 件奖品</span></div></div>
+        <span class="badge soft" id="beanHint">官方接口读取中</span>
+      </div>
+      <div class="actions">
+        <button class="ghost" onclick="goOfficial('balance')">↗ 官方余额</button>
+        <button class="ghost" onclick="goOfficial('package')">↗ 我的套餐</button>
+        <button class="ghost" onclick="goOfficial('margin')">↗ 余量查询</button>
+        <button class="ghost" onclick="switchView('func')">→ 自动化任务</button>
+      </div>
+    </div>
+    </div>
+
+    <!-- ============ 一键查 · 官方卡片排版（真实数据，可点进明细 / 跳官方页） ============ -->
+    <div id="okCards" style="display:none">
+
+      <div class="okcard" onclick="okDetail('package')">
+        <div class="ok-hd"><div class="ok-title">当月使用情况 · 我的套餐</div><div class="ok-more">查看 ›</div></div>
+        <div class="ok-pack"><span class="ok-lb">我的套餐：</span><span class="ok-pname" id="okPlanName">点此查看主套餐与已订业务</span></div>
+        <div class="ok-tip" id="okPackTip">已订业务 -- 项 · 点卡片看明细或跳官方套餐页</div>
+      </div>
+
+      <div class="okcard" onclick="okDetail('bill')">
+        <div class="ok-hd"><div class="ok-title">本月共消费</div><div class="ok-more">查账单 ›</div></div>
+        <div class="ok-numrow"><span class="ok-cur">¥</span><span class="ok-num" id="okRealFee">--</span><span class="ok-unit">实时话费</span></div>
+        <div class="ok-sub" id="okBillSub">本月实际应付 · 点此查账单具体值</div>
+        <div class="ok-tip">实时费用仅供参考，以月末账单为准</div>
+      </div>
+
+      <div class="okcard" onclick="okDetail('balance')">
+        <div class="ok-hd"><div class="ok-title">话费余额</div><div class="ok-more">去充值 ›</div></div>
+        <div class="ok-numrow"><span class="ok-cur">¥</span><span class="ok-num" id="okBalance">--</span><span class="ok-unit">元</span></div>
+        <div class="ok-tip" id="okOwe">欠费 ¥0.00</div>
+      </div>
+
+      <div class="okcard" onclick="okDetail('flow')">
+        <div class="ok-hd"><div class="ok-title">国内通用流量</div><div class="ok-more">明细 ›</div></div>
+        <div class="ok-bar"><i id="okFlowBar" style="width:0%"></i></div>
+        <div class="ok-duo">
+          <div><span class="ok-lb">已用</span><b id="okFlowUsed">-- GB</b></div>
+          <div><span class="ok-lb">剩余</span><b class="ok-hl" id="okFlowLeft">-- GB</b></div>
+          <div><span class="ok-lb">总量</span><b id="okFlowTotal">-- GB</b></div>
+        </div>
+        <div class="ok-tip">流量加油 / 升级套餐可跳官方页</div>
+      </div>
+
+      <div class="okcard" onclick="okDetail('dir')">
+        <div class="ok-hd"><div class="ok-title">定向流量</div><div class="ok-more">明细 ›</div></div>
+        <div class="ok-bar mag"><i id="okDirBar" style="width:0%"></i></div>
+        <div class="ok-duo">
+          <div><span class="ok-lb">已用</span><b id="okDirUsed">-- GB</b></div>
+          <div><span class="ok-lb">剩余</span><b class="ok-hl" id="okDirLeft">-- GB</b></div>
+          <div><span class="ok-lb">总量</span><b id="okDirTotal">-- GB</b></div>
+        </div>
+      </div>
+
+      <div class="okcard" onclick="okDetail('voice')">
+        <div class="ok-hd"><div class="ok-title">国内通用通话</div><div class="ok-more">去升级 ›</div></div>
+        <div class="ok-bar vio"><i id="okVoiceBar" style="width:0%"></i></div>
+        <div class="ok-duo">
+          <div><span class="ok-lb">已用</span><b id="okVoiceUsed">-- 分钟</b></div>
+          <div><span class="ok-lb">剩余</span><b class="ok-hl" id="okVoiceLeft">-- 分钟</b></div>
+          <div><span class="ok-lb">总量</span><b id="okVoiceTotal">-- 分钟</b></div>
+        </div>
+      </div>
+
+      <div class="okcard" onclick="okDetail('bean')">
+        <div class="ok-hd"><div class="ok-title">AI豆 · 积分</div><div class="ok-more">去兑换 ›</div></div>
+        <div class="ok-duo">
+          <div><span class="ok-lb">积分</span><b id="okPoint">--</b></div>
+          <div><span class="ok-lb">AI豆</span><b class="ok-hl" id="okBean">--</b></div>
+          <div><span class="ok-lb">未使用奖品</span><b id="okPrize">--</b></div>
+        </div>
+        <div class="ok-tip">豆兑好礼 / 权益中心可跳官方页</div>
+      </div>
+
+      <div class="okcard" onclick="okDetail('rights')">
+        <div class="ok-hd"><div class="ok-title">权益中心</div><div class="ok-more">去领取 ›</div></div>
+        <div class="ok-pack"><span class="ok-lb">待领取</span> <span class="ok-pname" id="okRights">--</span></div>
+        <div class="ok-tip" id="okCoupon">卡券 / 礼品</div>
+      </div>
+
+      <div class="ok-refresh">
+        <button class="primary" onclick="onekeyRefresh()">⚡ 一键查刷新</button>
+        <button class="ghost" onclick="okDetail('poly')">✦ 打开官方一键查</button>
+      </div>
+      <div class="ok-src" id="okSrc">真实数据 · 一键查三接口本地直连</div>
+    </div>
+
+  </section>
+
+  <!-- ==================== 功能 ==================== -->
+  <section class="view" id="v-func">
+    <div class="glass">
+      <div class="ttl"><span>◈ 自动化功能任务 <span class="en">AUTO TASKS</span></span>
+        <span class="dim"><a class="link" onclick="checkAll()">全选</a> / <a class="link" onclick="checkNone()">清空</a></span>
+      </div>
+      <div class="tiny" id="pyinfo" style="margin-top:4px">RUNTECH 加载中…</div>
+      <div class="chips" id="chips"></div>
+      <div class="actions">
+        <button class="primary" id="btnRun" onclick="run(false)">▶ 开始执行</button>
+        <button id="btnCheck" onclick="run(true)">○ 仅查询</button>
+        <button class="danger" onclick="stopRun()">■ 停止</button>
+      </div>
+      <div class="tiny" style="margin-top:8px">真实执行会弹出本机二次确认（滑动或直接确认，二选一即可）；仅查询为只读，不发送任何写操作。</div>
+    </div>
+
+    <div class="glass tint">
+      <div class="ttl"><span>◈ 官方功能直达 <span class="en">OFFICIAL SHORTCUTS</span></span>
+        <span class="badge soft" id="otCount">来自抓包真实入口</span></div>
+      <div class="dim" style="margin-top:5px">下列入口来自 16:01 抓包的 <b>task/taskList</b> 明文响应（非臆造），点开直达中国移动官方页面。</div>
+      <div class="chips" id="officialTasks"></div>
+      <div class="hr"></div>
+      <div class="actions">
+        <button onclick="relogin()">↻ 刷新登录态</button>
+        <button onclick="keepalive()">⟳ 立即保活</button>
+        <button class="ghost" onclick="seedRefresh()">✦ 种子票保鲜</button>
+      </div>
+      <div class="tiny" style="margin-top:8px" id="ltHint">长期凭证：检测中…</div>
+    </div>
+
+    <div class="glass tint">
+      <div class="ttl"><span>◈ AI豆兑换 · 价格开关 <span class="en">GOLD SETTINGS</span></span>
+        <span class="badge soft" id="goldBadge">默认关闭</span></div>
+      <div class="dim" style="margin-top:5px">兑换消耗真实资产，默认关闭。开启后只兑符合价格区间的「N 元话费券」，其余档位一律跳过；关闭时该阶段只打日志、不发任何写请求。</div>
+      <label class="switch"><input type="checkbox" id="g_enable" onchange="saveGold()">
+        启用 AI豆兑换（需显式授权）</label>
+      <div class="grid2" style="gap:9px">
+        <div><label>最低面额（元）</label><input id="g_min" inputmode="decimal" value="1" onchange="saveGold()"></div>
+        <div><label>单张成本上限（豆，0 = 不限）</label><input id="g_max" inputmode="decimal" value="0" onchange="saveGold()"></div>
+      </div>
+      <div class="tiny" id="goldHint" style="margin-top:7px">当前：未开启 · 涉及财产，默认关闭兑换</div>
+    </div>
+
+    <div class="glass logcard">
+      <div class="ttl"><span>◈ 终端日志 <span class="en">STDOUT</span></span>
+        <span class="dim"><a class="link" onclick="clearLog()">清空</a></span></div>
+      <pre id="log"></pre>
+    </div>
+  </section>
+
+  <!-- ==================== 我的 ==================== -->
+  <section class="view" id="v-mine">
+    <div class="glass tint">
+      <div class="ttl"><span>◈ 登录与票据 <span class="en">SESSION</span></span>
+        <span class="badge soft" id="mineState">检测中</span></div>
+      <div class="kv"><span class="k">最近登录 / 导入时间</span><span class="v" id="mLoginAt">--</span></div>
+      <div class="kv"><span class="k">票据落盘时间</span><span class="v" id="mTicketAt">--</span></div>
+      <div class="kv"><span class="k">票据剩余</span><span class="v" id="mLeft">--</span></div>
+      <div class="kv"><span class="k">票据状态</span><span class="v" id="mTicketText">--</span></div>
+      <div class="kv"><span class="k">长期凭证</span><span class="v" id="mLt">--</span></div>
+      <div class="kv"><span class="k">自动续期</span><span class="v" id="mAuto">--</span></div>
+      <div class="kv"><span class="k">长效种子票</span><span class="v" id="mSeed">--</span></div>
+      <div class="kv"><span class="k">一键查直连</span><span class="v" id="mOnekey">--</span></div>
+      <label class="switch"><input type="checkbox" id="f_auto" onchange="toggleAutoCheck()">
+        自动续期 / 启动时显示票据状态（每 30 分钟滑动续期）</label>
+      <div class="actions">
+        <button class="primary" onclick="onekeyRefresh()">⚡ 一键查直连</button>
+        <button class="blueb" onclick="relogin()">↻ 刷新登录态</button>
+        <button class="ghost" onclick="onekeyHar()">✦ 更新查模板</button>
+      </div>
+      <div class="actions" style="margin-top:6px">
+        <button class="ghost" onclick="keepalive()">⟳ 立即保活</button>
+      </div>
+    </div>
+
+    <!-- 外观 -->
+    <div class="glass">
+      <div class="ttl"><span>◈ 外观 · 背景与玻璃 <span class="en">THEME</span></span>
+</div>
+      <div class="dim" style="margin-top:4px">自定义背景图存到 App 私有目录，不申请存储权限、不上传。</div>
+      <label>工作台名称（顶部标题，可自定义）</label>
+      <div class="btnrow">
+        <input id="e_wbname" placeholder="星轨工作台" maxlength="20">
+        <button class="primary" style="flex:0 0 92px" onclick="saveWbName()">✓ 保存</button>
+      </div>
+      <div class="tiny" id="wbHint" style="margin-top:5px">当前：星轨工作台</div>
+      <div class="hr"></div>
+      <label>自定义问候语（留空按时间段自动；支持 {time} / {name}）</label>
+      <div class="btnrow">
+        <input id="e_greet" placeholder="例：{time}，欢迎回来 ♪" maxlength="40">
+        <button class="primary" style="flex:0 0 92px" onclick="saveGreet()">✓ 保存</button>
+      </div>
+      <div class="tiny" id="greetHint" style="margin-top:5px">当前：按时间段自动</div>
+      <div class="hr"></div>
+      <label>看板娘「星轨」· 立体立绘随时间切换协议涂装</label>
+      <div class="tiny" id="madokaHint">当前涂装：按时间段随机（每小时自动换一次）</div>
+      <div class="btnrow"><button class="ghost" onclick="rerollMadoka()">✦ 立刻切换协议涂装</button></div>
+      <div class="hr"></div>
+      <label>底部 Dock 栏 · 滑动玻璃面板</label>
+      <div class="preset" id="dockBtns">
+        <button data-dock="clear" onclick="setDock(false)">◌ 全透明</button>
+        <button data-dock="glass" onclick="setDock(true)">▧ 磨砂玻璃</button>
+      </div>
+      <div class="tiny" id="dockHint" style="margin-top:5px">当前：全透明（自定义背景贯穿顶底）</div>
+      <div class="hr"></div>
+      <label>预设星域</label>
+      <div class="preset" id="presets">
+        <button data-preset="nebula" onclick="setPreset('nebula')">✦ 星云</button>
+        <button data-preset="aurora" onclick="setPreset('aurora')">◈ 极光</button>
+        <button data-preset="deep" onclick="setPreset('deep')">◇ 深空</button>
+        <button data-preset="cyber" onclick="setPreset('cyber')">⬡ 赛博</button>
+      </div>
+      <label>自定义背景图</label>
+      <div class="btnrow">
+        <button class="primary" onclick="CMCC.pickBackground()">🖼 选择图片</button>
+        <button class="ghost" onclick="CMCC.clearBackground()">✕ 清除图片</button>
+      </div>
+      <div class="tiny" id="bgHint" style="margin-top:6px">当前：预设渐变</div>
+      <div class="hr"></div>
+      <label>主题色</label>
+      <div class="swatches" id="swatches"></div>
+      <div class="slider"><span>玻璃模糊</span><input type="range" id="s_blur" min="0" max="40" value="18" oninput="onSlideTheme()"><b id="b_blur">18px</b></div>
+      <div class="slider"><span>面板不透明度</span><input type="range" id="s_alpha" min="15" max="92" value="58" oninput="onSlideTheme()"><b id="b_alpha">58%</b></div>
+      <div class="slider"><span>圆角</span><input type="range" id="s_radius" min="8" max="36" value="22" oninput="onSlideTheme()"><b id="b_radius">22px</b></div>
+      <div class="actions"><button class="ghost" onclick="resetTheme()">↺ 恢复默认外观</button></div>
+    </div>
+
+    <!-- 保险库 -->
+    <div class="glass">
+      <div class="ttl"><span>◈ 本地保险库 <span class="en">VAULT</span></span>
+        <span class="tagx" style="font-size:9.5px;color:#fff;background:linear-gradient(100deg,var(--accent3),var(--accent2));padding:2px 9px;border-radius:10px">AES-256/GCM</span></div>
+      <div class="tiny" style="margin-top:5px">导入 HAR / cookie.txt 会自动解析并加密保存；v1.7 起精确抓取 <b>uamthreenetworklogin/login</b> 或 <b>uamonekeylogin/autoLogin</b> 响应头里的整串 Set-Cookie（短信验证码接口不下发该串）。</div>
+      <label>手机号（本机显示尾号）</label>
+      <input id="f_phone" inputmode="numeric" placeholder="留空显示 --">
+      <label>cookie.txt / 登录态整串</label>
+      <textarea id="f_cookie" placeholder="QWHD_SESSION_TOKEN=...; qwhd_center_router=...; yx=..."></textarea>
+      <label>state.json（SSO 重登参数）</label>
+      <textarea id="f_state" placeholder='{"login":{"actUrl":"...","appSessionToken":"...","jwtToken":"..."}}'></textarea>
+      <label>coc3_ticket（AI豆苗 · 抓包 client.app.coc.10086.cn 整段 Cookie 头）</label>
+      <textarea id="f_coc3" placeholder="填写即视为授权 AI豆苗执行消耗型写操作；留空自动跳过"></textarea>
+      <div class="actions">
+        <button class="primary" onclick="saveVault()">加密保存到本机</button>
+        <button onclick="importFile()">📂 导入 HAR / cookie.txt</button>
+        <button class="ghost" onclick="importFile()">📂 重新导入 HAR</button>
+      </div>
+      <div class="actions">
+        <button class="danger" onclick="clearCred()">清除本机凭据</button>
+        <button class="ghost" onclick="openEdit()">✎ 手动校对数值</button>
+        <button class="ghost" onclick="switchView('home')">◀ 回首页</button>
+      </div>
+    </div>
+
+    <div class="glass">
+      <div class="ttl"><span>◈ 关于与边界</span></div>
+      <div class="tiny" style="margin-top:6px;line-height:1.85">
+        · 业务内核为明文可审计的 CPython 脚本，网络层强制官方域名白名单（10086.cn / 139.com / cmcc-cs.cn）。<br>
+        · 凭证用 Android Keystore 加密存本机，allowBackup=false，日志只写私有目录，权限仅 INTERNET。<br>
+        · 首页按中国移动「一键查」官方卡片排版；余额 / 实时话费 / 通用流量 / 定向流量 / 国内通话 / 积分
+          由 clientaccess 三接口本机复算签名直连取真实值，取不到一律显示「--」。<br>
+        · 本月共消费与主套餐名称来自官方账单 / 套餐查询接口，本机抓包未包含该响应，
+          故首页不填猜测值，点卡片直接跳官方页面查具体值。<br>
+        · 会话失效时到「我的」重新导入一次 HAR，凭证模板自动更新，无需持续抓包。<br>
+        · 自动化执行活动任务仅限本人账号自用。
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="dock-pill" id="dockPill"></div>
+  <button class="on" id="tab-home" onclick="switchView('home')">
+    <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>首页</button>
+  <button id="tab-func" onclick="switchView('func')">
+    <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>功能</button>
+  <button id="tab-mine" onclick="switchView('mine')">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5"/></svg>我的</button>
+</footer>
+
+<!-- 编辑数据 -->
+<div id="editMask" class="mask hidden">
+  <div class="sheet">
+    <h3>✎ <em>手动校对（高级）</em></h3>
+    <div class="tiny">默认所有数值由官方接口自动获取，此处仅用于离线时人工核对；留空即显示「--」。不会上传。</div>
+    <label>话费余额（元）</label><input id="e_balance" inputmode="decimal" placeholder="留空显示 --">
+    <label>本月消费（元）</label><input id="e_month" inputmode="decimal" placeholder="留空显示 --">
+    <label>套餐名称</label><input id="e_plan" placeholder="留空显示 --">
+    <div class="grid2" style="gap:9px">
+      <div><label>通用流量总量（GB）</label><input id="e_ft" inputmode="decimal" placeholder="留空显示 --"></div>
+      <div><label>通用流量已用（GB）</label><input id="e_fu" inputmode="decimal" placeholder="留空显示 --"></div>
+      <div><label>定向流量总量（GB）</label><input id="e_dt" inputmode="decimal" placeholder="留空显示 --"></div>
+      <div><label>定向流量已用（GB）</label><input id="e_du" inputmode="decimal" placeholder="留空显示 --"></div>
+      <div><label>通话总量（分钟）</label><input id="e_ct" inputmode="decimal" placeholder="留空显示 --"></div>
+      <div><label>通话已用（分钟）</label><input id="e_cu" inputmode="decimal" placeholder="留空显示 --"></div>
+    </div>
+    <div class="grid2" style="gap:9px">
+      <div><label>签到专属 AI豆</label><input id="e_bean" inputmode="decimal" placeholder="留空显示 --"></div>
+      <div><label>未使用奖品（件）</label><input id="e_prize" inputmode="decimal" placeholder="留空显示 --"></div>
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="saveEdit()">保存并应用</button>
+      <button class="ghost" onclick="closeEdit()">取消</button>
+    </div>
+    <div class="actions"><button class="danger" onclick="clearManual()">清空全部本机数值</button></div>
+  </div>
+</div>
+
+<!-- 滑动认证 -->
+<div id="slideMask" class="mask hidden">
+  <div class="sheet">
+    <h3>◈ <em>SLIDE AUTH</em> / 滑动认证</h3>
+    <div class="dim">请拖动滑块到底，确认「真实执行任务」。一次性挑战在本机生成并校验，不联网、不上传。</div>
+    <div class="track" id="track">
+      <div class="track-fill" id="fill"></div>
+      <span class="track-label">▶ SLIDE TO AUTHORIZE</span>
+      <div class="knob" id="knob">➤</div>
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="confirmDirect()">✓ 我确认执行</button>
+      <button class="ghost" onclick="cancelSlide()">取消</button>
+    </div>
+    <div class="tiny" style="margin-top:8px;color:var(--ink2)">滑动或点「我确认执行」均可；二选一即可继续，不必反复拖动。</div>
+  </div>
+</div>
+
+<script>
+/* ==================== 全局状态 ==================== */
+var G = { tasks: [], checked: {}, running: false, boot: null, view: 'home', data: null, theme: null, quote: -1, gold: null };
+
+/* v2.1：移除需真机 / 私有签名的恒失败任务（拓展活动、限时秒杀、评价有礼），
+   与 cmcc_bridge.py 的 BY_ID 保持一致；豆苗签到保留并已修复。 */
+var DEFAULT_TASKS = [
+  {id:"sign",      label:"签到 + 领奖"},
+  {id:"tasks",     label:"AI豆任务"},
+  {id:"wed",       label:"周三充值日"},
+  {id:"gold",      label:"AI豆兑换"},
+  {id:"seed",      label:"AI豆苗"},
+  {id:"keepalive", label:"票据保活"},
+  {id:"probe",     label:"只读体检"}
+];
+var DEFAULT_ON = {sign:1, tasks:1, wed:1, gold:1, seed:1};
+
+/* v1.9：不再预置任何示例数字。所有字段为空，等待官方真实数据回填。 */
+var EMPTY_DATA = {
+  balance:"--", month:"--", currentFee:"--", prize:"--", plan:"",
+  ft:0, fu:0, dt:0, du:0, ct:0, cu:0,
+  bean:"--", coupon:"--", phone:"",
+  /* v2.2 一键查直连补充字段 */
+  realFee:"", oweFee:"", feeTotal:"", point:"", packs:0, usedTotal:0, planNames:[],
+  updatedAt:0, overviewAt:0, officialAt:0, onekeyAt:0, live:false, source:""
+};
+var DEFAULT_THEME = { preset:"nebula", accent:"#39E6FF", blur:18, alpha:52, radius:20,
+                      customBg:false, wbName:"星轨工作台", greetCustom:"", dockGlass:true };
+var ACCENTS = ["#39E6FF", "#8B7BFF", "#FF62D0", "#5CFFC0"];
+/* v2.2 科技梦幻预设：星云 / 极光 / 深空 / 赛博 */
+var PRESETS = ["nebula","aurora","deep","cyber"];
+
+/* 全部来自 ProxyPin12-5_16_01_59.har 的真实官方入口 */
+var OFFICIAL = {
+  rights:   "https://dev.coc.10086.cn/coc3/canvas/rightsmarket-h5-canvas/online/zzcj?channelCode=P00000134786",
+  coupon:   "https://touch.10086.cn/i/mobile/mycoupons.html?c=11&e=99&channelId=P00000122011&yx=1334312058",
+  exchange: "https://dev.coc.10086.cn/coc3/canvas/rightsmarket-h5-canvas/online/bpzq?channelCode=P00000149626",
+  bean:     "https://wx.10086.cn/qwhdhub/qwhdmark/1021122301?channelId=P00000057578&yx=9000348286",
+  balance:  "https://wx.10086.cn/cmcc-service/app-pages/main/balanceQuery",
+  package:  "https://wx.10086.cn/cmcc-service/app-pages/main/myPackage?channelId=P00000141687&yx=1498402025",
+  margin:   "https://wx.10086.cn/cmcc-service/app-pages/main/marginQuery?channelId=P00000141691&yx=1498402023",
+  bill:     "https://wx.10086.cn/cmcc-service/app-pages/main/phoneBills?channelId=P00000141688&yx=1498402021",
+  poly:     "https://wx.10086.cn/cmcc-service/app-pages/extra/queryPolymerize?yx=1417237007&channelId=P00000135294"
+};
+
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function v(id){ return ($(id) && $(id).value) || ""; }
+function num(x){ var n = parseFloat(x); return isFinite(n) && n > 0 ? n : 0; }
+function fmt(n){ return (Math.round(n * 100) / 100).toString(); }
+function toast(t){ logLine("[!] " + t, "warnc"); }
+function ts(ms){
+  if (!ms) return "--";
+  var d = new Date(ms);
+  function p(x){ return x < 10 ? "0" + x : "" + x; }
+  return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate())
+    + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+function lsGet(k, def){ try { var s = localStorage.getItem(k); return s ? JSON.parse(s) : def; } catch(e){ return def; } }
+function lsSet(k, val){ try { localStorage.setItem(k, JSON.stringify(val)); } catch(e){} }
+function saveData(){ lsSet("cmcc.overview", G.data); }
+function saveTheme(){ lsSet("cmcc.theme", G.theme); }
+
+/* ==================== v2.0 魔法少女小圆 · 动漫语录 · 问候语 · 价格开关 ==================== */
+var ANIME_QUOTES = [
+  "在数据的星海里，每一次心跳都是一次握手 ✦",
+  "别让缓存过期，也别让热情掉线",
+  "把今天编译成光，明天就能直接运行",
+  "信号会衰减，但好奇心永远满格",
+  "宇宙是一台慢热的服务器，我们都在线",
+  "即使深处离线模式，也要自己发光",
+  "把遗憾写进日志，把勇气提交到主干",
+  "所求皆星轨，所行化光年",
+  "别急，粒子正在悄悄对齐",
+  "所有的相遇，都是一次精准的寻址",
+  "如果奇迹有颜色，那一定是电光青",
+  "把愿望封装成函数，然后调用它",
+  "夜再深，也有属于你的那颗卫星",
+  "别怕重启，配置文件里全是经验值",
+  "愿你的带宽，永远装得下整个银河",
+  "把噪音滤掉，只留下想听的那句",
+  "每一次刷新，都是一次新的跃迁",
+  "你就是这段旅程的根权限",
+  "光速很慢，慢慢来也没关系",
+  "连接已建立 · 欢迎回到星轨 ✦"
+];
+/* v2.2 全息涂装：随时间 / 随机切换的科技梦幻配色 */
+var MADOKA_OUTFITS = {
+  nebula:   {img:"portrait/nebula.webp",    label:"星云协议 · 电光青"},
+  aurora:   {img:"portrait/aurora.webp",    label:"极光装甲 · 翡翠"},
+  starlight:{img:"portrait/starlight.webp", label:"星轨礼装 · 紫金"},
+  cyber:    {img:"portrait/cyber.webp",     label:"赛博霓虹 · 品红"}
+};
+function madokaKey(){ return "cmcc.madoka." + new Date().toDateString() + "." + new Date().getHours(); }
+function madokaPool(){
+  var h = new Date().getHours();
+  if (h < 5)  return ["starlight","cyber"];
+  if (h < 11) return ["nebula","aurora"];
+  if (h < 18) return ["aurora","nebula"];
+  if (h < 23) return ["cyber","starlight"];
+  return ["starlight","cyber"];
+}
+function madokaPick(){
+  var k = madokaKey(), saved = null;
+  try { saved = localStorage.getItem(k); } catch(e){}
+  if (saved && MADOKA_OUTFITS[saved]) return saved;
+  var p = madokaPool(), n = p[Math.floor(Math.random()*p.length)];
+  try { localStorage.setItem(k, n); } catch(e){}
+  return n;
+}
+function renderMadoka(){
+  var n = madokaPick(), o = MADOKA_OUTFITS[n] || MADOKA_OUTFITS.nebula;
+  var el = $("madoka");
+  if (el && el.tagName === "IMG") el.src = o.img;
+  var hint = $("madokaHint");
+  if (hint) hint.textContent = o.label;
+  var pod = $("charpod");
+  if (pod){
+    pod.setAttribute("data-look", n);
+    var glow = {nebula:"57,230,255", aurora:"92,255,192", starlight:"181,140,255", cyber:"255,98,208"}[n] || "57,230,255";
+    pod.style.setProperty("--pod-glow", glow);
+  }
+}
+function rerollMadoka(){
+  try { localStorage.removeItem(madokaKey()); } catch(e){}
+  var p=madokaPool(), n=p[Math.floor(Math.random()*p.length)];
+  try { localStorage.setItem(madokaKey(), n); } catch(e){}
+  renderMadoka(); toast("星轨已切换涂装：" + MADOKA_OUTFITS[n].label);
+}
+function greetText(){
+  var t = G.theme || DEFAULT_THEME, h = new Date().getHours();
+  var auto = h < 6 ? "夜深了，主人" : h < 11 ? "早上好，主人" : h < 14 ? "中午好，主人"
+           : h < 18 ? "下午好，主人" : "晚上好，主人";
+  var c = String(t.greetCustom || "").trim();
+  if (!c) return auto;
+  return c.replace(/\{time\}/g, auto).replace(/\{name\}/g, t.wbName || "主人");
+}
+function randomQuote(){
+  if (typeof G.quote !== "number" || G.quote < 0 || G.quote >= ANIME_QUOTES.length)
+    G.quote = Math.floor(Math.random()*ANIME_QUOTES.length);
+  try { localStorage.setItem("cmcc.quote", String(G.quote)); } catch(e){}
+  return ANIME_QUOTES[G.quote];
+}
+function nextQuote(){
+  G.quote = Math.floor(Math.random()*ANIME_QUOTES.length);
+  try { localStorage.setItem("cmcc.quote", String(G.quote)); } catch(e){}
+  renderHome();
+}
+function saveGreet(){
+  var t = (v("e_greet") || "").trim();
+  if (t.length > 40) t = t.substring(0, 40);
+  G.theme.greetCustom = t; saveTheme(); renderHome();
+  var h=$("greetHint"); if(h) h.textContent = t ? ("当前：" + esc(t)) : "当前：按时间段自动";
+  toast(t ? "问候语已自定义" : "已恢复按时间段自动问候");
+}
+function loadGold(){
+  var g={enabled:false,minFace:1,maxCost:0};
+  try { g = JSON.parse(CMCC.goldConfig() || "{}") || g; } catch(e){}
+  G.gold=g;
+  try { $("g_enable").checked = !!g.enabled; } catch(e){}
+  try { $("g_min").value = (g.minFace!=null)?g.minFace:1; } catch(e){}
+  try { $("g_max").value = (g.maxCost!=null)?g.maxCost:0; } catch(e){}
+  renderGoldHint();
+}
+function saveGold(){
+  var g={ enabled: !!($("g_enable") && $("g_enable").checked),
+          minFace: parseFloat(v("g_min")) || 1,
+          maxCost: parseFloat(v("g_max")) || 0 };
+  G.gold=g;
+  try { CMCC.setGoldConfig(JSON.stringify(g)); } catch(e){ toast("开关保存失败：" + e); }
+  renderGoldHint();
+  toast(g.enabled ? "AI豆兑换已按价格区间开启" : "AI豆兑换已关闭（涉及财产，默认关闭）");
+}
+function renderGoldHint(){
+  var g=G.gold||{}, b=$("goldBadge");
+  if(b){ b.textContent=g.enabled?"已开启":"默认关闭"; b.className="badge"+(g.enabled?"":" soft"); }
+  var h=$("goldHint");
+  if(h) h.textContent = g.enabled
+    ? ("已授权：只兑 ≥"+(g.minFace||1)+" 元话费券，单张成本 "+((g.maxCost>0)?("≤"+g.maxCost+" 豆"):"不限"))
+    : "当前：未开启 · 涉及财产，默认关闭兑换（日志会提示跳过）";
+}
+function seedRefresh(){
+  if (G.running){ toast("上一轮还在跑"); return; }
+  var r;
+  try { r = CMCC.seedRefresh(); } catch(e){ toast("桥接失败：" + e); return; }
+  if (r !== "OK"){ toast(String(r).replace(/^ERR:/, "")); return; }
+  G.running = true;
+  logLine("[种子票] 长效凭证闭环启动：refreshToken 保鲜 → 动态换票 → 滑动续期", "blue");
+}
+
+/* ==================== 启动 ==================== */
+function boot(){
+  /* v2.0：首次启动自动装载内置长效种子票（不覆盖用户自己导入的凭据） */
+  try { CMCC.importSeed(); } catch(e){}
+  try { G.quote = parseInt(localStorage.getItem("cmcc.quote"), 10); } catch(e){ G.quote = -1; }
+  G.tasks = DEFAULT_TASKS;
+  G.tasks.forEach(function(t){ if (G.checked[t.id] === undefined) G.checked[t.id] = !!DEFAULT_ON[t.id]; });
+  G.data = lsGet("cmcc.overview", null) || JSON.parse(JSON.stringify(EMPTY_DATA));
+  G.theme = lsGet("cmcc.theme", null) || JSON.parse(JSON.stringify(DEFAULT_THEME));
+  /* v2.2：旧版樱色主题平滑迁移到科技梦幻（避免老用户仍是粉底 + 深色面板） */
+  if (!G.theme.wbName || G.theme.wbName === "樱色工作台") G.theme.wbName = "星轨工作台";
+  if (["sakura","sky","mint","dusk"].indexOf(G.theme.preset) >= 0) G.theme.preset = "nebula";
+  if (["#FF7FB6","#7BB8FF","#C79BFF","#FFB14E"].indexOf(G.theme.accent) >= 0) G.theme.accent = "#39E6FF";
+  if (G.theme.alpha > 70) G.theme.alpha = 52;
+  saveTheme();
+  /* v1.9 关键：清掉旧版本残留的示例标记，全部数值以官方真实数据为准 */
+  if (G.data.demo) { G.data = JSON.parse(JSON.stringify(EMPTY_DATA)); saveData(); }
+  makePetals();
+  renderChips();
+  try { G.boot = JSON.parse(CMCC.boot() || "{}"); } catch(e){ G.boot = {}; }
+  try { $("pyinfo").textContent = CMCC.pyInfo(); } catch(e){ $("pyinfo").textContent = "Python 自检失败"; }
+  applyTheme();
+  applyWbName();
+  renderHome();
+  renderMine();
+  refresh();
+  bindSlide();
+  /* 恢复自定义背景图 */
+  try {
+    var bg = CMCC.backgroundData() || "";
+    if (bg) __onBackground(bg, true);
+  } catch(e){}
+  /* 恢复本机历史日志 */
+  try {
+    var snap = CMCC.logSnapshot() || "";
+    if (snap.trim()){
+      logLine("── 本机历史日志 ──", "blue");
+      snap.split("\n").forEach(function(l){ if(l) logLine(l, pickClass(l)); });
+    }
+  } catch(e){}
+  renderMadoka(); loadGold(); renderOnekeyStatus();
+  logLine("星轨工作台就绪 · 正在获取真实数据…", "gray");
+  autoFetch();
+  /* 每 20 分钟静默跑一次明文接口：QWHD_SESSION_TOKEN 是 30 分钟滑动票据，
+     只要持续有请求就不会掉线，这是「不再一直抓包」的关键。 */
+  setInterval(function(){ try { CMCC.overview(); } catch(e){} }, 20*60*1000);
+  /* 每 6 小时做一次 refreshToken 保鲜 + 动态换票 */
+  setInterval(function(){ try { CMCC.seedRefresh(); } catch(e){} }, 6*60*60*1000);
+}
+
+function makePetals(){
+  var box = $("petals");
+  var chars = ["✦","◇","✧","◈","＋","·"];
+  var html = "";
+  for (var i = 0; i < 14; i++){
+    var left = Math.round(Math.random()*100);
+    var dur = (9 + Math.random()*9).toFixed(1);
+    var delay = (-Math.random()*14).toFixed(1);
+    var ch = chars[i % chars.length];
+    html += '<span class="petal" style="left:' + left + '%;animation-duration:' + dur
+          + 's;animation-delay:' + delay + 's;font-size:' + (11 + i%6) + 'px">' + ch + '</span>';
+  }
+  for (var j = 0; j < 8; j++){
+    html += '<span class="spark" style="left:' + Math.round(Math.random()*100) + '%;top:'
+          + Math.round(Math.random()*100) + '%;animation-delay:' + (j*0.4).toFixed(1) + 's"></span>';
+  }
+  box.innerHTML = html;
+}
+
+
+/* ==================== 一键查官方卡片：本机明细 + 官方跳转 ==================== */
+var OK_DETAIL_TITLE = {
+  package:"我的套餐 · 已订业务", flow:"国内通用流量 · 明细",
+  dir:"定向流量 · 明细", voice:"国内通用通话 · 明细"
+};
+function okDetail(key){
+  var jump = { bill:OFFICIAL.bill, balance:OFFICIAL.balance, bean:OFFICIAL.bean,
+               rights:OFFICIAL.rights, poly:OFFICIAL.poly };
+  if (key === "package" || key === "flow" || key === "dir" || key === "voice"){
+    okShowDetail(key); return;
+  }
+  var u = jump[key]; if (!u) return;
+  try { var r = CMCC.openOfficial(u); if (r !== "OK") toast(String(r).replace(/^ERR:/,"")); }
+  catch(e){ toast("跳转失败：" + e); }
+}
+function okShowDetail(key){
+  var d = G.data || EMPTY_DATA, rows = [];
+  function add(k, val){ rows.push('<div class="okline"><span>' + esc(k) + '</span><b>' + esc(val) + '</b></div>'); }
+  function gb(x){ return x > 0 ? fmt(x) + " GB" : "--"; }
+  function mi(x){ return x > 0 ? fmt(x) + " 分钟" : "--"; }
+  if (key === "balance"){
+    add("话费余额", "¥" + ((d.balance && d.balance !== "--") ? d.balance : "--"));
+    add("欠费", "¥" + ((d.oweFee && d.oweFee !== "") ? d.oweFee : "0.00"));
+    add("口径", "一键查 · getRealFee.realBalanceFee");
+    add("更新时间", d.onekeyAt ? ts(d.onekeyAt) : "--");
+  } else if (key === "bill"){
+    add("实时话费", "¥" + ((d.realFee && d.realFee !== "") ? d.realFee : "--"));
+    add("本月累计出账", "¥" + ((d.feeTotal && d.feeTotal !== "") ? d.feeTotal : "--"));
+    add("本月共消费", "本机未抓到账单接口 historyBillInfo.realConsumeBill");
+    add("口径说明", "上方实时话费≠月末账单，点下方跳官方账单查具体值");
+  } else if (key === "bean"){
+    add("积分", (d.point != null && d.point !== "" && d.point !== "--") ? d.point + " 分" : "--");
+    add("AI豆", (d.bean && d.bean !== "--") ? d.bean + " 豆" : "--");
+    add("未使用奖品", (d.prize && d.prize !== "--") ? d.prize + " 件" : "--");
+    add("口径", "一键查 · getScoreQuery + 活动明文接口");
+  } else if (key === "package"){
+    add("数据来源", "一键查 · getNewPlanRemainQry");
+    add("已订业务包", (d.packs || (d.planNames || []).length || "--") + " 项");
+    (d.planNames || []).slice(0, 30).forEach(function(n, i){ add("业务 " + (i + 1), n); });
+    add("主套餐名称", "本机未抓到 userPlanQryNew 响应 · 点下方跳官方套餐页查看");
+  } else if (key === "flow"){
+    add("总量", gb(num(d.ft))); add("已用", gb(num(d.fu)));
+    add("剩余", gb(Math.max(0, num(d.ft) - num(d.fu))));
+    add("使用率", num(d.ft) ? (num(d.fu) / num(d.ft) * 100).toFixed(2) + "%" : "--");
+  } else if (key === "dir"){
+    add("总量", gb(num(d.dt))); add("已用", gb(num(d.du)));
+    add("剩余", gb(Math.max(0, num(d.dt) - num(d.du))));
+  } else if (key === "voice"){
+    add("总量", mi(num(d.ct))); add("已用", mi(num(d.cu)));
+    add("剩余", mi(Math.max(0, num(d.ct) - num(d.cu))));
+  }
+  var JM = { balance:OFFICIAL.balance, bill:OFFICIAL.bill, bean:OFFICIAL.bean,
+             package:OFFICIAL.package, rights:OFFICIAL.rights };
+  var jumpUrl = JM[key] || OFFICIAL.margin;
+  var html = '<h3>✦ ' + esc(OK_DETAIL_TITLE[key] || "明细") + '</h3>'
+    + '<div class="tiny" style="margin-bottom:8px">以下为一键查接口解密后的真实明细，不预置示例值。</div>'
+    + rows.join("")
+    + '<div class="actions" style="margin-top:12px">'
+    + '<button class="primary" onclick="okJump(\'' + jumpUrl + '\')">↗ 跳官方页查具体值</button>'
+    + '<button class="ghost" onclick="okClose()">关闭</button></div>';
+  var m = $("okMask");
+  if (!m){ m = document.createElement("div"); m.id = "okMask"; m.className = "mask"; document.body.appendChild(m); }
+  m.innerHTML = '<div class="sheet">' + html + '</div>';
+  m.className = "mask";
+}
+function okJump(u){ okClose(); try { CMCC.openOfficial(u); } catch(e){} }
+function okClose(){ var m = $("okMask"); if (m) m.className = "mask hidden"; }
+
+function setOkBar(id, ratio){
+  var e = $(id); if (e) e.style.width = (Math.max(0, Math.min(1, ratio)) * 100).toFixed(1) + "%";
+}
+/* 用真实数据填充官方卡片；本月共消费/主套餐名本机无对应抓包 → 不填猜测值 */
+function renderOkCards(d){
+  function S(id, txt){ var e = $(id); if (e) e.textContent = txt; }
+  var ft = num(d.ft), fu = num(d.fu), dt = num(d.dt), du = num(d.du),
+      ct = num(d.ct), cu = num(d.cu);
+  S("okBalance", (d.balance && d.balance !== "--") ? d.balance : "--");
+  S("okOwe", "欠费 ¥" + ((d.oweFee && d.oweFee !== "") ? d.oweFee : "0.00"));
+  S("okRealFee", (d.realFee && d.realFee !== "") ? d.realFee : "--");
+  S("okBillSub", "本月共消费 / 实际应付 · 点此查账单具体值");
+  S("okFlowUsed", gb2(fu, " GB")); S("okFlowLeft", gb2(Math.max(0, ft - fu), " GB"));
+  S("okFlowTotal", gb2(ft, " GB")); setOkBar("okFlowBar", ft ? fu / ft : 0);
+  S("okDirUsed", gb2(du, " GB")); S("okDirLeft", gb2(Math.max(0, dt - du), " GB"));
+  S("okDirTotal", gb2(dt, " GB")); setOkBar("okDirBar", dt ? du / dt : 0);
+  S("okVoiceUsed", mi2(cu)); S("okVoiceLeft", mi2(Math.max(0, ct - cu)));
+  S("okVoiceTotal", mi2(ct)); setOkBar("okVoiceBar", ct ? cu / ct : 0);
+  S("okPoint", (d.point != null && d.point !== "" && d.point !== "--") ? d.point + " 分" : "--");
+  S("okBean", (d.bean && d.bean !== "--") ? d.bean + " 豆" : "--");
+  S("okPrize", (d.prize && d.prize !== "--") ? d.prize + " 件" : "--");
+  var pn = d.planNames || [], packs = d.packs || pn.length || "--";
+  S("okPlanName", "点此查看主套餐与已订业务");
+  S("okPacks", packs);
+  S("okPackTip", "已订业务 " + packs + " 项 · 点卡片看明细或跳官方套餐页");
+  S("okRights", (d.prize && d.prize !== "--") ? d.prize + " 件待领取" : "暂无可享受权益");
+  S("okCoupon", (d.coupon && d.coupon !== "--") ? "卡券共 " + d.coupon + " 张" : "卡券 / 礼品");
+  S("okSrc", d.onekeyAt ? ("真实数据 · 一键查三接口本地直连 · " + ts(d.onekeyAt)) : "等待一键查真实数据");
+  function gb2(x, u){ return x > 0 ? fmt(x) + u : "--" + u; }
+  function mi2(x){ return x > 0 ? fmt(x) + " 分钟" : "-- 分钟"; }
+}
+
+/* ==================== 首页渲染 ==================== */
+function renderHome(){
+  var d = G.data || EMPTY_DATA;
+  try { renderOkCards(d); } catch(e){}
+  $("greet").innerHTML = esc(greetText()) + '<span>♪</span>';
+  var wk = ["日","一","二","三","四","五","六"][new Date().getDay()];
+  $("today").textContent = new Date().toLocaleDateString("zh-CN")
+    + " · 星期" + wk + " · " + randomQuote();
+
+  var phone = d.phone || (G.boot && G.boot.tail ? "尾号 " + G.boot.tail : "未配置");
+  $("homePhone").textContent = phone;
+  $("homeLink").textContent = (G.boot && G.boot.configured) ? "LINKED" : "OFFLINE";
+
+  $("vBalance").textContent = (d.balance && d.balance !== "--") ? d.balance : "--";
+  /* v2.4：官方「本月共消费」来自账单接口 historyBillInfo.realConsumeBill（本机未抓到）；
+     这里显示一键查 getRealFee.realFee 实时话费，并明确标注口径，绝不拿 curFeeTotal 冒充。 */
+  $("vMonth").textContent = (d.realFee && d.realFee !== "--") ? d.realFee + " 元" : "-- 元";
+  /* 第三格优先显示积分（一键查真实值），其次 AI豆 / 活动话费 */
+  var third = (d.point != null && d.point !== "" && d.point !== "--") ? (d.point + " 分")
+            : (d.bean && d.bean !== "--") ? (d.bean + " 豆")
+            : (d.currentFee && d.currentFee !== "--") ? (d.currentFee + " 元") : "--";
+  $("vCurFee").textContent = third;
+  try { $("vCurFeeK").textContent = (d.point != null && d.point !== "" && d.point !== "--") ? "积分" : "AI豆 / 活动话费"; } catch(e){}
+  $("vPrize").textContent = (d.prize && d.prize !== "--") ? d.prize + " 件" : "-- 件";
+  try { $("vPrize2").textContent = (d.prize && d.prize !== "--") ? d.prize : "--"; } catch(e){}
+  /* v2.4：主套餐真值来自 userPlanQryNew.curPlanName（本机未抓到），不拿流量包名冒充 */
+  var planTxt = (d.planNames && d.planNames.length)
+    ? d.planNames.slice(0, 2).join(" / ") + " · 等 " + (d.packs || d.planNames.length) + " 项已订业务"
+    : "点击查看主套餐与已订业务";
+  $("vPlan").textContent = planTxt;
+  $("vBean").textContent = (d.point != null && d.point !== "") ? d.point
+                         : (d.bean && d.bean !== "--") ? d.bean : "--";
+  try { $("couponSb").textContent = (d.coupon && d.coupon !== "--") ? ("共 " + d.coupon + " 张") : "卡券 / 礼品"; } catch(e){}
+
+  /* 真实数据到达 → 状态条整条隐藏（不影响美观）；未到达时才给必要提示 */
+  var hasLive = !!(d.live || d.officialAt || d.overviewAt || d.onekeyAt);
+  var note = $("demoNote");
+  if (hasLive){
+    note.style.display = "none";
+    $("beanHint").textContent = d.onekeyAt ? "一键查直连" : "官方接口";
+  } else {
+    note.style.display = "flex";
+    $("demoNoteText").innerHTML = (G.boot && G.boot.configured)
+      ? "正在从中国移动「一键查」接口读取真实数据…"
+      : "尚未授权 · 点「我的」导入一次 HAR 后，首页将直出官方真实数据";
+    $("beanHint").textContent = "等待一键查接口";
+  }
+  $("dataSrc").textContent = d.onekeyAt ? "一键查 · 直连"
+                           : (d.officialAt ? "官方页面 + 明文接口"
+                           : (d.overviewAt ? "官方明文接口" : "等待获取"));
+  var stamp = d.onekeyAt || d.officialAt || d.overviewAt || 0;
+  $("vUpd").textContent = stamp
+    ? "真实数据 · 更新于 " + ts(stamp) + (d.source ? " · " + esc(d.source) : "")
+    : "等待一键查真实数据 · 不预置任何示例值";
+
+  var ft = num(d.ft), fu = num(d.fu);
+  var left = Math.max(0, ft - fu);
+  var pct = ft > 0 ? Math.min(1, fu / ft) : 0;
+  $("flowTotal").textContent = ft ? fmt(ft) + " GB" : "-- GB";
+  $("flowUsed").textContent = ft ? fmt(fu) + " GB" : "-- GB";
+  $("flowLeft").textContent = ft ? fmt(left) + " GB" : "-- GB";
+  $("flowPct").textContent = Math.round(pct * 100) + "%";
+  $("flowBadge").textContent = ft ? ("剩余 " + fmt(left) + " GB") : "待录入";
+  try { $("ringFlow").style.strokeDashoffset = String(301.6 * (1 - pct)); } catch(e){}
+
+  var dt = num(d.dt), du = num(d.du);
+  $("dirLeft").innerHTML = (dt ? fmt(Math.max(0, dt-du)) : "--") + '<small>GB 剩余</small>';
+  $("dirText").textContent = "总量 " + (dt ? fmt(dt) : "--") + " · 已用 " + (dt ? fmt(du) : "--");
+  $("dirBar").style.width = (dt ? Math.min(100, du/dt*100) : 0) + "%";
+
+  var ct = num(d.ct), cu = num(d.cu);
+  $("callLeft").innerHTML = (ct ? fmt(Math.max(0, ct-cu)) : "--") + '<small>分钟剩余</small>';
+  $("callText").textContent = "总量 " + (ct ? fmt(ct) : "--") + " · 已用 " + (ct ? fmt(cu) : "--");
+  $("callBar").style.width = (ct ? Math.min(100, cu/ct*100) : 0) + "%";
+}
+
+function openEdit(){
+  var d = G.data || EMPTY_DATA;
+  $("e_balance").value = d.balance || ""; $("e_month").value = d.month || "";
+  $("e_plan").value = d.plan || "";
+  $("e_ft").value = d.ft || ""; $("e_fu").value = d.fu || "";
+  $("e_dt").value = d.dt || ""; $("e_du").value = d.du || "";
+  $("e_ct").value = d.ct || ""; $("e_cu").value = d.cu || "";
+  $("e_bean").value = d.bean || ""; $("e_prize").value = d.prize || "";
+  $("editMask").classList.remove("hidden");
+}
+function closeEdit(){ $("editMask").classList.add("hidden"); }
+function saveEdit(){
+  G.data.balance = v("e_balance").trim() || "--";
+  G.data.month = v("e_month").trim() || "--";
+  G.data.plan = v("e_plan").trim() || "未填写套餐";
+  G.data.ft = num(v("e_ft")); G.data.fu = num(v("e_fu"));
+  G.data.dt = num(v("e_dt")); G.data.du = num(v("e_du"));
+  G.data.ct = num(v("e_ct")); G.data.cu = num(v("e_cu"));
+  G.data.bean = v("e_bean").trim() || "--";
+  G.data.prize = v("e_prize").trim() || "--";
+  G.data.live = false;
+  G.data.updatedAt = Date.now();
+  G.data.source = "手动校对";
+  saveData(); renderHome(); closeEdit();
+  toast("已保存（手动校对值，非官方数据）");
+}
+
+/* v2.2 首页启动自动取数：
+   ①「一键查」直连（主通道，本地复算签名取真实值）
+   ② qwhdhub 明文接口（补 AI豆 / 奖品 / 官方功能直达）
+   两者都只读、不阻塞界面；营业厅与官方 H5 DOM 兜底已移除。 */
+function autoFetch(){
+  /* v2.2：一键查主通道 → 活动明文接口 → 官方 H5 页兜底，串行执行。
+     PythonRunner 单线程池的 RunState.reset() 在提交时同步置位，
+     并列调用会让后两步被「上一轮还在跑」挡掉，故用完成回调串起来。 */
+  G.chain = "onekey";
+  var r = "";
+  try { r = CMCC.onekey(); } catch(e){ r = "ERR"; }
+  if (r !== "OK") chainOverview();
+}
+function chainOverview(){
+  G.chain = "overview";
+  var r = "";
+  try { r = CMCC.overview(); } catch(e){ r = "ERR"; }
+  if (r !== "OK") chainOfficial();
+}
+function chainOfficial(){
+  /* 官方 H5 页 DOM 兜底已按需求移除：首页只走一键查直连 + 活动明文接口 */
+  G.chain = "";
+}
+/* 只重跑「一键查」直连（最快，首页核心数值） */
+function onekeyRefresh(){
+  if (G.running){ toast("上一轮还在跑"); return; }
+  var r;
+  try { r = CMCC.onekey(); } catch(e){ toast("桥接失败：" + e); return; }
+  if (r !== "OK") toast(String(r).replace(/^ERR:/, ""));
+  else { toast("正在直连一键查三接口…"); renderOnekeyStatus(); }
+}
+/* 手动刷新：三个通道都重跑一次 */
+function refreshLive(){
+  autoFetch();
+  $("demoNote").style.display = "flex";
+  $("demoNoteText").textContent = "正在重新拉取「一键查」真实数据…";
+  toast("已请求刷新：一键查直连 + 明文接口");
+}
+/* 「我的」页一键查凭证状态 */
+function renderOnekeyStatus(){
+  var el = $("mOnekey"); if (!el) return;
+  try {
+    var w = JSON.parse(CMCC.onekeyStatus() || "{}");
+    el.textContent = w.has
+      ? ("已就绪 · " + (w.fromImport ? "HAR 导入模板" : "内置种子模板"))
+      : "未配置（导入一次 HAR 即可）";
+  } catch(e){ el.textContent = "--"; }
+}
+window.__onOnekeyDone = function(){
+  renderOnekeyStatus();
+  if (G.chain === "onekey") chainOverview();   /* 启动链：接着跑明文接口 + 官方页兜底 */
+};
+window.__onOnekeyHarDone = function(){
+  logLine("[一键查] 凭证模板检查完成，正在重新拉取真实数据…", "blue");
+  renderOnekeyStatus();
+  try { CMCC.onekey(); } catch(e){}
+};
+/* 活动明文接口概览（silent=true 时不切页、不弹提示，用于启动时自动调用） */
+function refreshOverview(silent){
+  if (G.running){ if (!silent) toast("上一轮还在跑"); return; }
+  var r;
+  try { r = CMCC.overview(); } catch(e){ if (!silent) toast("桥接失败：" + e); return; }
+  if (r !== "OK"){ if (!silent) toast(String(r).replace(/^ERR:/, "")); return; }
+  if (!silent){ toast("正在读取官方明文接口…"); switchView('func'); }
+}
+
+function goOfficial(key){
+  var r;
+  try { r = CMCC.openOfficial(OFFICIAL[key] || ""); } catch(e){ toast("跳转失败：" + e); return; }
+  if (r !== "OK") toast(String(r).replace(/^ERR:/, ""));
+}
+
+/* ==================== v2.1 网页营业厅（第三套独立 SSO） ==================== */
+function openWebHall(){
+  var r;
+  try { r = CMCC.openWebHall(); } catch(e){ toast("打开失败：" + e); return; }
+  if (r !== "OK") toast(String(r).replace(/^ERR:/, ""));
+  else logLine("[网页营业厅] 打开短信登录页，登录成功后点「保存营业厅票据」", "blue");
+}
+function clearWebHall(){
+  try { CMCC.clearWebHall(); } catch(e){}
+  toast("营业厅票据已清除"); renderWebHall();
+}
+/* 手动用最近导入的 HAR 重新解出「一键查」凭证模板 */
+function onekeyHar(){
+  if (G.running){ toast("上一轮还在跑"); return; }
+  var r;
+  try { r = CMCC.onekeyHar(); } catch(e){ toast("桥接失败：" + e); return; }
+  if (r !== "OK") toast(String(r).replace(/^ERR:/, ""));
+  else { toast("正在从最近导入的 HAR 更新一键查模板…"); }
+}
+function renderWebHall(){
+  var el = $("mWebHall"); if (!el) return;
+  try {
+    var w = JSON.parse(CMCC.webHallStatus() || "{}");
+    el.textContent = w.has
+      ? ("已登录 · " + (w.domains || 0) + " 个域 · " + ts(w.at || 0))
+      : "未使用（一键查直连不依赖此票据）";
+  } catch(e){ el.textContent = "--"; }
+}
+window.__onWebHallDone = function(){
+  logLine("[网页营业厅] 票据已保存，正在重新读取真实账户数据…", "ok");
+  renderWebHall(); autoFetch();
+};
+
+/* ==================== v2.1 Dock 栏透明度 ==================== */
+function setDock(glass){
+  G.theme.dockGlass = !!glass;
+  saveTheme(); applyTheme(); renderDockBtns();
+  toast(glass ? "Dock 栏：滑动玻璃面板" : "Dock 栏：全透明");
+}
+function renderDockBtns(){
+  var clear = !(G.theme && G.theme.dockGlass);
+  var bs = document.querySelectorAll("#dockBtns button");
+  for (var i = 0; i < bs.length; i++)
+    bs[i].className = bs[i].getAttribute("data-dock") === (clear ? "clear" : "glass") ? "on" : "";
+  var h = $("dockHint");
+  if (h) h.textContent = clear
+    ? "当前：全透明 · 自定义背景贯穿整屏"
+    : "当前：滑动玻璃面板 · 半透明模糊 + 霓虹高亮块";
+}
+
+/* ==================== 外观 ==================== */
+function applyTheme(){
+  var t = G.theme || DEFAULT_THEME;
+  document.body.setAttribute("data-preset", t.preset || "nebula");
+  document.body.setAttribute("data-dock", t.dockGlass ? "glass" : "clear");
+  try { renderDockBtns(); } catch(e){}
+  var r = document.documentElement.style;
+  r.setProperty("--accent", t.accent || "#FF7FB6");
+  r.setProperty("--blur", (t.blur || 0) + "px");
+  r.setProperty("--radius", (t.radius || 22) + "px");
+  r.setProperty("--glass", "rgba(255,255,255," + ((t.alpha || 58)/100).toFixed(2) + ")");
+  var presets = document.querySelectorAll("#presets button");
+  for (var i = 0; i < presets.length; i++)
+    presets[i].className = presets[i].getAttribute("data-preset") === t.preset ? "on" : "";
+  var sw = $("swatches");
+  var html = "";
+  ACCENTS.forEach(function(c){
+    html += '<div class="sw' + (c === t.accent ? " on" : "") + '" style="background:' + c
+          + '" onclick="setAccent(\'' + c + '\')"></div>';
+  });
+  sw.innerHTML = html;
+  try {
+    $("s_blur").value = t.blur; $("s_alpha").value = t.alpha; $("s_radius").value = t.radius;
+    $("b_blur").textContent = t.blur + "px";
+    $("b_alpha").textContent = t.alpha + "%";
+    $("b_radius").textContent = t.radius + "px";
+  } catch(e){}
+}
+function setPreset(p){ G.theme.preset = p; G.theme.customBg = false;
+  try { $("bgImg").classList.remove("on"); } catch(e){}
+  saveTheme(); applyTheme(); syncBgHint(); }
+function setAccent(c){ G.theme.accent = c; saveTheme(); applyTheme(); }
+function onSlideTheme(){
+  G.theme.blur = parseInt(v("s_blur"), 10) || 0;
+  G.theme.alpha = parseInt(v("s_alpha"), 10) || 58;
+  G.theme.radius = parseInt(v("s_radius"), 10) || 22;
+  $("b_blur").textContent = G.theme.blur + "px";
+  $("b_alpha").textContent = G.theme.alpha + "%";
+  $("b_radius").textContent = G.theme.radius + "px";
+  var r = document.documentElement.style;
+  r.setProperty("--blur", G.theme.blur + "px");
+  r.setProperty("--radius", G.theme.radius + "px");
+  r.setProperty("--glass", "rgba(255,255,255," + (G.theme.alpha/100).toFixed(2) + ")");
+  saveTheme();
+}
+function resetTheme(){
+  G.theme = JSON.parse(JSON.stringify(DEFAULT_THEME));
+  try { CMCC.clearBackground(); } catch(e){}
+  try { $("bgImg").classList.remove("on"); $("bgImg").style.backgroundImage = ""; } catch(e){}
+  saveTheme(); applyTheme(); syncBgHint(); toast("外观已恢复默认");
+}
+function applyWbName(){
+  var n = "";
+  try { n = CMCC.workbenchName() || ""; } catch(e){}
+  if (!n || n === "樱色工作台") n = (G.theme && G.theme.wbName) || "星轨工作台";
+  if (G.theme) G.theme.wbName = n;
+  try { $("wbTitle").textContent = n; } catch(e){}
+  try { document.title = n + " · 移动签到终端"; } catch(e){}
+  try { $("e_wbname").value = n; $("wbHint").textContent = "当前：" + esc(n); } catch(e){}
+}
+function saveWbName(){
+  var n = (v("e_wbname") || "").trim() || "星轨工作台";
+  if (n.length > 20) n = n.substring(0, 20);
+  var r;
+  try { r = CMCC.setWorkbenchName(n); } catch(e){ toast("保存失败：" + e); return; }
+  G.theme.wbName = n; saveTheme(); applyWbName();
+  toast("工作台名称已改为「" + n + "」");
+}
+function syncBgHint(){
+  $("bgHint").textContent = G.theme.customBg
+    ? "当前：自定义背景图（存于 App 私有目录）"
+    : "当前：预设星域 · " + ({nebula:"星云",aurora:"极光",deep:"深空",cyber:"赛博"}[G.theme.preset] || "星云");
+}
+window.__onBackground = function(url, silent){
+  var img = $("bgImg");
+  if (url){
+    img.style.backgroundImage = 'url("' + url + '")';
+    img.classList.add("on");
+    G.theme.customBg = true;
+  } else {
+    img.classList.remove("on");
+    img.style.backgroundImage = "";
+    G.theme.customBg = false;
+  }
+  saveTheme(); syncBgHint();
+  if (!silent) toast(url ? "背景图已应用并保存到本机" : "已清除自定义背景图");
+};
+
+/* ==================== 我的 ==================== */
+function renderMine(){
+  var t;
+  try { t = JSON.parse(CMCC.ticketStatus() || "{}"); } catch(e){ t = {}; }
+  var lt;
+  try { lt = JSON.parse(CMCC.longTermStatus() || "{}"); } catch(e){ lt = {}; }
+  $("mLoginAt").textContent = t.loginAt ? ts(t.loginAt) : "尚无授权记录";
+  $("mTicketAt").innerHTML = t.ticketAt ? ts(t.ticketAt)
+    + ' <small>（票据文件最后更新）</small>' : "尚无票据";
+  var left = t.remaining;
+  $("mLeft").textContent = (typeof left === "number" && left >= 0)
+    ? Math.floor(left/60) + " 分 " + (left%60) + " 秒（30 分钟滑动续期）" : "--";
+  $("mTicketText").textContent = t.text || "--";
+  $("mLt").textContent = lt.text || "--";
+  $("mAuto").textContent = t.autoRenew ? "已开启" : "已关闭";
+  try {
+    var sd = JSON.parse(CMCC.seedStatus() || "{}");
+    $("mSeed").textContent = sd.hasRefresh
+      ? ("已装载 · " + esc(sd.capturedAt || "") + " · refreshToken 保鲜")
+      : "未装载";
+  } catch(e){ $("mSeed").textContent = "--"; }
+  try { renderWebHall(); } catch(e){}
+  $("mineState").textContent = t.autoRenew ? "自动续期 ON" : "手动模式";
+  try { $("f_auto").checked = !!t.autoRenew; } catch(e){}
+  syncBgHint();
+}
+
+function refresh(){
+  try { G.boot = JSON.parse(CMCC.boot() || "{}"); } catch(e){}
+  var ok = !!G.boot.configured;
+  $("lamp").className = "lamp" + (ok ? "" : " off");
+  if (!G.running){
+    $("btnRun").disabled = false; $("btnCheck").disabled = false;
+    $("btnRun").textContent = "▶ 开始执行"; $("btnCheck").textContent = "○ 仅查询";
+  }
+  refreshTicket(false);
+  renderHome(); renderMine();
+}
+
+function refreshTicket(manual){
+  /* 票据状态统一在「我的」展示，这里只同步自动续期开关 */
+  var t;
+  try { t = JSON.parse(CMCC.ticketStatus() || "{}"); } catch(e){ t = {}; }
+  var auto = !(G.boot && G.boot.autoCheck === false);
+  try { if ($("f_auto")) $("f_auto").checked = auto; } catch(e){}
+  if (manual) logLine("[票据] " + (t.text || "状态未知"), t.state === "expired" ? "err" : "blue");
+}
+function toggleAutoCheck(){
+  try { CMCC.setAutoCheck($("f_auto").checked); } catch(e){ toast("开关保存失败：" + e); }
+  renderMine();
+}
+
+/* ==================== 任务芯片 ==================== */
+function renderChips(){
+  $("chips").innerHTML = G.tasks.map(function(t){
+    var cls = t.disabled ? "off" : (G.checked[t.id] ? "on" : "");
+    return '<div class="chip ' + cls + '" onclick="toggleTask(\'' + t.id + '\')">'
+      + '<span class="dot"></span>' + esc(t.label) + '</div>';
+  }).join("");
+}
+function toggleTask(id){
+  var t = G.tasks.filter(function(x){ return x.id === id; })[0];
+  if (t && t.disabled){ toast(t.note || "该任务当前不可用"); return; }
+  G.checked[id] = !G.checked[id]; renderChips();
+}
+function checkAll(){ G.tasks.forEach(function(t){ if(!t.disabled) G.checked[t.id] = true; }); renderChips(); }
+function checkNone(){ G.tasks.forEach(function(t){ G.checked[t.id] = false; }); renderChips(); }
+function picked(){ return G.tasks.filter(function(t){ return !t.disabled && G.checked[t.id]; }).map(function(t){ return t.id; }); }
+
+/* ==================== 执行 ==================== */
+function run(dry){
+  if (G.running){ toast("上一轮还在跑"); return; }
+  var ids = picked();
+  if (!ids.length){ toast("没有勾选任务：点上方任务块，或点「全选」"); return; }
+  if (!G.boot.configured){ toast("尚未配置凭证，请先登录或到保险库粘贴"); switchView('mine'); return; }
+  if (dry){ startNow(ids, true, ""); } else { showSlide(ids); }
+}
+function startNow(ids, dry, sig){
+  var res;
+  try { res = CMCC.start(JSON.stringify(ids), !!dry, sig || ""); }
+  catch(e){ toast("桥接失败：" + e); return; }
+  if (res !== "OK"){ toast(String(res).replace(/^ERR:/, "")); return; }
+  G.running = true;
+  $("btnRun").disabled = true; $("btnCheck").disabled = true;
+  $("btnRun").textContent = "运行中…";
+  $("log").innerHTML = "";
+  logLine(dry ? "[只读检查] 启动，本次不发送任何写操作" : "[真实执行] 已通过滑动认证，启动", "blue");
+  if (!dry && ids.indexOf("seckill") >= 0)
+    logLine("[秒杀] 已启用抢购参数（burst / 60 次 / 0.4s），可点「停止」中断", "warnc");
+}
+function stopRun(){ try { CMCC.stop(); logLine("[已请求停止] 当前项跑完即收工", "warnc"); } catch(e){} }
+
+function relogin(){
+  if (G.running){ toast("上一轮还在跑"); return; }
+  if (!G.boot.configured){ toast("请先到「我的」粘贴 cookie.txt + state.json"); switchView('mine'); return; }
+  var r;
+  try { r = CMCC.relogin(); } catch(e){ toast("桥接失败：" + e); return; }
+  if (r !== "OK"){ toast(String(r).replace(/^ERR:/, "")); return; }
+  G.running = true;
+  $("btnRun").disabled = true; $("btnCheck").disabled = true;
+  logLine("[登录] 校验登录态 / SSO 自动重登，结果见下方日志", "blue");
+  try { CMCC.markLogin(); } catch(e){}
+}
+function keepalive(){
+  if (G.running){ toast("上一轮还在跑"); return; }
+  if (!G.boot.configured){ toast("请先完成一次验证码登录或导入 HAR"); switchView('mine'); return; }
+  var r;
+  try { r = CMCC.keepalive(); } catch(e){ toast("桥接失败：" + e); return; }
+  if (r !== "OK"){ toast(String(r).replace(/^ERR:/, "")); return; }
+  G.running = true;
+  logLine("[保活] QWHD 滑动续期 + App 会话 refreshSession，结果见日志", "blue");
+}
+function renderLongTerm(){
+  try {
+    var t = JSON.parse(CMCC.longTermStatus() || "{}");
+    var el = $("ltHint");
+    if (el) el.textContent = "长期凭证：" + (t.text || "未检测");
+  } catch(e){}
+  renderMine();
+}
+
+/* ==================== 滑动认证 ==================== */
+var SL = { ids:null, c:"", dragging:false, max:0 };
+function showSlide(ids){
+  try { SL.c = CMCC.slideChallenge(); } catch(e){ toast("挑战生成失败：" + e); return; }
+  SL.ids = ids;
+  $("slideMask").classList.remove("hidden");
+  resetKnob();
+}
+function cancelSlide(){ $("slideMask").classList.add("hidden"); SL.ids = null; }
+function resetKnob(){ $("knob").style.left = "3px"; $("fill").style.width = "0px"; }
+function bindSlide(){
+  var track = $("track"), knob = $("knob");
+  function clientX(e){ return e.touches && e.touches.length ? e.touches[0].clientX : e.clientX; }
+  function calcMax(){
+    var w = track.clientWidth || track.getBoundingClientRect().width || 300;
+    SL.max = Math.max(60, w - knob.offsetWidth - 6);
+  }
+  function down(e){ SL.dragging = true; calcMax(); e.preventDefault(); }
+  function move(e){
+    if (!SL.dragging) return;
+    var rect = track.getBoundingClientRect();
+    var x = clientX(e) - rect.left - knob.offsetWidth / 2;
+    x = Math.max(3, Math.min(SL.max, x));
+    knob.style.left = x + "px"; $("fill").style.width = (x + knob.offsetWidth) + "px";
+    e.preventDefault();
+  }
+  function up(e){
+    if (!SL.dragging) return;
+    SL.dragging = false;
+    var x = parseFloat(knob.style.left) || 3;
+    /* v1.9：阈值放宽到 0.72，避免不同 WebView 上「滑到底却判定未通过」 */
+    if (x >= SL.max * 0.72){ onSlideDone(); }
+    else { resetKnob(); toast("未滑到底，可再滑一次或直接点「我确认执行」"); }
+  }
+  knob.addEventListener("touchstart", down, {passive:false});
+  knob.addEventListener("mousedown", down);
+  track.addEventListener("touchstart", down, {passive:false});
+  document.addEventListener("touchmove", move, {passive:false});
+  document.addEventListener("mousemove", move);
+  document.addEventListener("touchend", up);
+  document.addEventListener("mouseup", up);
+}
+function onSlideDone(){
+  finishAuth(CMCC.verifySlide(SL.c));
+}
+/* 兜底：某些 WebView 触摸事件异常时，点确认即可执行，不必反复拖 */
+function confirmDirect(){
+  var c;
+  try { c = CMCC.slideChallenge(); } catch(e){ toast("挑战生成失败：" + e); return; }
+  finishAuth(CMCC.verifySlide(c));
+}
+function finishAuth(r){
+  /* v1.9 关键修复：Java SlideAuth.consume 需要完整 "OK:<签名>"，
+     旧版这里把前缀剥掉导致恒定「滑动认证未通过」——现在传完整返回值。 */
+  if (String(r).indexOf("OK:") !== 0){
+    toast(String(r).replace(/^ERR:/, "")); resetKnob(); return;
+  }
+  var ids = SL.ids || [];
+  $("slideMask").classList.add("hidden");
+  SL.ids = null;
+  startNow(ids, false, String(r));
+}
+
+/* ==================== 日志 ==================== */
+function logLine(text, cls){
+  var el = $("log");
+  var d = document.createElement("div");
+  d.className = cls || pickClass(text);
+  d.textContent = text;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+}
+function pickClass(t){
+  if (/失败|异常|错误|Traceback|Error|LOGIN_EXPIRED|500003/.test(t)) return "err";
+  if (/成功|领取|已签|完成|命中|✓|LINKED/.test(t)) return "ok";
+  if (/跳过|警告|未开始|已领完|停止|dry-run|只读|隐私/.test(t)) return "warnc";
+  if (/^──|^====|\[阶段|\[只读|\[真实|^CPython|^\[结束|\[概览|\[OVERVIEW/.test(t)) return "blue";
+  return "";
+}
+function clearLog(){ try { CMCC.clearLog(); } catch(e){} $("log").innerHTML = ""; }
+
+/* ==================== 保险库 ==================== */
+function importFile(){ try { CMCC.importFile(); } catch(e){ toast("无法打开文件选择器：" + e); } }
+window.__onParseResult = function(json){
+  var r;
+  try { r = JSON.parse(json || "{}"); } catch(e){ toast("解析结果异常"); return; }
+  switchView('func');
+  logLine("── 抓包数据解析报告 ──", "blue");
+  (r.summary || []).forEach(function(s){ logLine("  · " + s, "ok"); });
+  (r.warnings || []).forEach(function(s){ logLine("  ! " + s, "warnc"); });
+  if (r.saved){
+    logLine("[采用] 已自动加密保存到本机保险库", "ok");
+    try {
+      if (r.cookie)       $("f_cookie").value = r.cookie;
+      if (r.state)        $("f_state").value  = r.state;
+      if (r.coc3_ticket)  $("f_coc3").value   = r.coc3_ticket;
+      if (r.phone)        $("f_phone").value  = r.phone;
+      if (r.phone)        { G.data.phone = r.phone; saveData(); }
+    } catch(e){}
+    try { CMCC.markLogin(); } catch(e){}
+    logLine("[采用] 正在校验长期凭证并自动续期（实时新 sid 换票）…", "blue");
+    renderLongTerm();
+  } else {
+    logLine("[未采用] 未识别到可用凭证。请确认 HAR 里含 uamthreenetworklogin/login 或 uamonekeylogin/autoLogin 的响应 Set-Cookie", "err");
+  }
+  refresh();
+};
+function saveVault(){
+  var ck = v("f_cookie").trim(), st = v("f_state").trim();
+  if (!ck && !st){ toast("cookie 与 SSO 参数不能同时为空"); return; }
+  var r;
+  try { r = CMCC.saveCredential(ck, st, v("f_phone").trim(), v("f_coc3").trim(), "", ""); }
+  catch(e){ toast("保存失败：" + e); return; }
+  if (String(r).indexOf("OK:") === 0){
+    try { CMCC.markLogin(); } catch(e){}
+    var p = v("f_phone").trim();
+    if (p){ G.data.phone = p; saveData(); }
+    toast("已加密保存到本机"); refresh(); switchView('home');
+  } else toast(String(r).replace(/^ERR:/, ""));
+}
+function clearCred(){
+  if (!confirm("确定清除本机全部凭据？此操作不可撤销。")) return;
+  try { CMCC.clearCredential(); } catch(e){}
+  ["f_cookie","f_state","f_coc3","f_phone"].forEach(function(id){ $(id).value = ""; });
+  toast("本机凭据已清除"); refresh();
+}
+
+/* ==================== 视图 ==================== */
+function switchView(name){
+  var map = { home:"v-home", func:"v-func", mine:"v-mine",
+              console:"v-func", vault:"v-mine", about:"v-mine" };
+  var tab = { home:"home", func:"func", mine:"mine",
+              console:"func", vault:"mine", about:"mine" }[name] || "home";
+  var id = map[name] || "v-home";
+  ["v-home","v-func","v-mine"].forEach(function(x){ $(x).className = "view" + (x === id ? " on" : ""); });
+  ["home","func","mine"].forEach(function(x){ $("tab-" + x).className = (x === tab ? "on" : ""); });
+  try { var pill = $("dockPill"); if (pill) pill.style.transform = "translateX(" + (({home:0,func:1,mine:2}[tab]||0) * 100) + "%)"; } catch(e){}
+  G.view = tab;
+  window.scrollTo(0, 0);
+}
+
+/* ==================== v1.9 官方页面真实数值 ==================== */
+/* 账户余额/流量/套餐/通话只有 App 私有密文接口，本地无法解密；
+   官方 H5 页会自行解密并渲染，这里只读取页面文本，用宽松正则提取，
+   解析不到就保持「--」，绝不填示例数字。原始文本存 G.rawOfficial 供核对。 */
+function cleanNum(s){
+  var n = parseFloat(String(s).replace(/,/g, ""));
+  return isFinite(n) && n >= 0 ? n : null;
+}
+function officialNum(text, labels){
+  for (var i = 0; i < labels.length; i++){
+    var re = new RegExp(labels[i] + "[^\\d]{0,18}([\\d]+(?:\\.[\\d]+)?)");
+    var m = text.match(re);
+    if (m){ var n = cleanNum(m[1]); if (n != null) return n; }
+  }
+  return null;
+}
+function parseOfficialText(key, text){
+  if (!text || text.length < 4) return 0;
+  /* v2.2：一键查直连已拿到权威真实值，官方 H5 页 DOM 文本（常含登录页/广告/示例数字）
+     一律不再覆盖核心数值，避免把错值写回首页。卡券页仍解析（补卡券数量）。 */
+  if (G.data && G.data.onekeyAt && key !== "coupon") return 0;
+  if (!G.rawOfficial) G.rawOfficial = {};
+  G.rawOfficial[key] = text.slice(0, 4000);
+  var d = G.data, hit = 0;
+
+  if (key === "balance"){
+    var b = officialNum(text, ["账户余额", "话费余额", "可用余额", "当前余额", "余额"]);
+    if (b == null){ var m0 = text.match(/([\d]+\.[\d]{2})\s*元/); if (m0) b = cleanNum(m0[1]); }
+    if (b != null){ d.balance = fmt(b); hit++; }
+  } else if (key === "bill"){
+    var c = officialNum(text, ["本月消费", "当月消费", "账单金额", "实际消费", "合计消费", "消费金额"]);
+    if (c == null){ var m1 = text.match(/([\d]+\.[\d]{2})\s*元/); if (m1) c = cleanNum(m1[1]); }
+    if (c != null){ d.month = fmt(c); hit++; }
+  } else if (key === "package"){
+    var lines = text.split(/[\n\r]+/);
+    for (var i = 0; i < lines.length; i++){
+      var L = lines[i].trim();
+      if (L.length >= 4 && L.length <= 34 && /套餐|档|月费|资费/.test(L) && !/^[0-9.]+$/.test(L)){
+        d.plan = L; hit++; break;
+      }
+    }
+  } else if (key === "margin" || key === "poly"){
+    var gb = text.match(/([\d.]+)\s*GB/gi) || [];
+    var mn = text.match(/([\d.]+)\s*分钟/g) || [];
+    var g = gb.map(function(x){ return cleanNum(x.replace(/GB/i, "")); })
+              .filter(function(x){ return x != null && x > 0; });
+    if (g.length >= 2){
+      d.ft = g[0]; d.fu = Math.max(0, g[0] - g[1]); hit++;
+    } else if (g.length === 1){
+      d.ft = g[0]; d.fu = 0; hit++;
+    }
+    if (g.length >= 4){ d.dt = g[2]; d.du = Math.max(0, g[2] - g[3]); }
+    var v = mn.map(function(x){ return cleanNum(x.replace(/分钟/, "")); })
+              .filter(function(x){ return x != null && x > 0; });
+    if (v.length >= 2){ d.ct = v[0]; d.cu = Math.max(0, v[0] - v[1]); hit++; }
+    else if (v.length === 1){ d.ct = v[0]; d.cu = 0; hit++; }
+    /* 兜底：抓「剩余 23.4GB」「剩余 300 分钟」 */
+    var sr = text.match(/剩余[^\d]{0,8}([\d.]+)\s*GB/i);
+    if (sr && !d.ft){ d.ft = cleanNum(sr[1]) || 0; d.fu = 0; hit++; }
+    var sc = text.match(/剩余[^\d]{0,8}([\d.]+)\s*分钟/);
+    if (sc && !d.ct){ d.ct = cleanNum(sc[1]) || 0; d.cu = 0; hit++; }
+  } else if (key.indexOf("mall_") === 0){
+    /* v2.1 网页营业厅标准 Web 页（已登录）：明文 DOM 里直接是真实账户数值。
+       与 App 私有密文页不同，这里不需要任何解密；登录页文本不含数值，解析不到即跳过。 */
+    var mb = officialNum(text, ["话费余额","账户余额","可用余额","当前余额","余额"]);
+    if (mb == null){ var mm = text.match(/([\d]+\.[\d]{2})\s*元/); if (mm) mb = cleanNum(mm[1]); }
+    if (mb != null){ d.balance = fmt(mb); hit++; }
+    var mc = officialNum(text, ["本月消费","当月消费","账单金额","合计消费","消费金额","实际消费"]);
+    if (mc != null){ d.month = fmt(mc); hit++; }
+    var mgb = text.match(/([\d.]+)\s*GB/gi) || [];
+    var g = mgb.map(function(x){ return cleanNum(x.replace(/GB/i, "")); })
+               .filter(function(x){ return x != null && x > 0; });
+    if (g.length >= 2){ d.ft = g[0]; d.fu = Math.max(0, g[0] - g[1]); hit++; }
+    else if (g.length === 1){ d.ft = g[0]; d.fu = 0; hit++; }
+    var msl = text.match(/剩余[^\d]{0,8}([\d.]+)\s*GB/i);
+    if (msl && !d.ft){ d.ft = cleanNum(msl[1]) || 0; d.fu = 0; hit++; }
+    var mmn = text.match(/([\d.]+)\s*分钟/g) || [];
+    var v2 = mmn.map(function(x){ return cleanNum(x.replace(/分钟/, "")); })
+                .filter(function(x){ return x != null && x > 0; });
+    if (v2.length >= 2){ d.ct = v2[0]; d.cu = Math.max(0, v2[0] - v2[1]); hit++; }
+    else if (v2.length === 1){ d.ct = v2[0]; d.cu = 0; hit++; }
+    var msl2 = text.match(/剩余[^\d]{0,8}([\d.]+)\s*分钟/);
+    if (msl2 && !d.ct){ d.ct = cleanNum(msl2[1]) || 0; d.cu = 0; hit++; }
+    var lines2 = text.split(/[\n\r]+/);
+    for (var j2 = 0; j2 < lines2.length; j2++){
+      var L2 = lines2[j2].trim();
+      if (L2.length >= 4 && L2.length <= 34 && /套餐|档|月费|资费/.test(L2) && !/^[0-9.]+$/.test(L2)){
+        d.plan = L2; hit++; break;
+      }
+    }
+  } else if (key === "coupon"){
+    var q = text.match(/共\s*([\d]+)\s*张/) || text.match(/([\d]+)\s*张/);
+    if (q){ d.coupon = q[1]; hit++; }
+    else if (/还没有优惠券|暂无卡券|无卡券/.test(text)){ d.coupon = "0"; hit++; }
+  }
+  if (hit > 0){
+    d.officialAt = Date.now();
+    d.live = true;
+    /* 一键查直连是权威源，source 不被卡券页覆盖 */
+    if (!d.onekeyAt) d.source = "官方 H5 页渲染文本";
+    saveData(); renderHome();
+  }
+  return hit;
+}
+window.__onOfficialData = function(key, text){
+  if (!key) return;
+  if (key.indexOf(":err") >= 0){ try { logLine("[官方页] " + key + " " + text, "warnc"); } catch(e){} return; }
+  var n = parseOfficialText(key, text);
+  try {
+    if (n > 0) logLine("[官方页] " + key + " → 解析到 " + n + " 个真实数值", "ok");
+  } catch(e){}
+};
+window.__onOfficialDone = function(){ };  /* 官方 H5 兜底已移除 */
+
+/* 官方功能直达芯片（真实 jumpUrl） */
+function renderOfficialTasks(list){
+  var box = $("officialTasks");
+  if (!box) return;
+  var fav = ["浏览话费余额", "查询我的套餐", "查查我的余量", "查询本月账单", "一键通查"];
+  var pick = [], seen = {};
+  fav.forEach(function(n){
+    for (var i = 0; i < list.length; i++){
+      if (list[i].name === n && !seen[n]){ pick.push(list[i]); seen[n] = 1; break; }
+    }
+  });
+  list.forEach(function(x){ if (pick.length < 12 && !seen[x.name]){ pick.push(x); seen[x.name] = 1; } });
+  if (!pick.length){ box.innerHTML = '<span class="tiny">等待官方任务接口返回…</span>'; return; }
+  try { $("otCount").textContent = "真实入口 " + pick.length + " 个"; } catch(e){}
+  G.taskUrls = pick.map(function(x){ return x.url; });
+  box.innerHTML = pick.map(function(x, i){
+    return '<div class="chip" onclick="goTask(' + i + ')">'
+      + '<span class="dot"></span>' + esc(x.name) + '</div>';
+  }).join("");
+}
+function goTask(i){
+  var u = (G.taskUrls || [])[i] || "";
+  if (!u) return;
+  goTaskUrl(u);
+}
+function goTaskUrl(u){
+  var r;
+  try { r = CMCC.openOfficial(u); } catch(e){ toast("跳转失败：" + e); return; }
+  if (r !== "OK") toast(String(r).replace(/^ERR:/, ""));
+}
+function clearManual(){
+  if (!confirm("清空全部本机账户数值？官方真实数据会在下次刷新时重新填入。")) return;
+  G.data = JSON.parse(JSON.stringify(EMPTY_DATA));
+  saveData(); renderHome(); closeEdit();
+  toast("已清空，正在重新获取「一键查」真实数据…");
+  autoFetch();
+}
+
+/* ==================== Java 回调 ==================== */
+window.__onTilt=function(x,y){
+  var pod=document.getElementById('charpod'); if(!pod) return;
+  var ry=Math.max(-16,Math.min(16,(x||0)*16));
+  var rx=Math.max(-13,Math.min(13,-(y||0)*13));
+  pod.style.setProperty('--rx',rx.toFixed(2)+'deg');
+  pod.style.setProperty('--ry',ry.toFixed(2)+'deg');
+  pod.style.setProperty('--light-angle',(125+(x||0)*55).toFixed(0)+'deg');
+};
+window.__onLog = function(line){
+  logLine(line, pickClass(line));
+  try {
+    /* v2.2「一键查」直连真实数据（最高优先级，锁定核心数值，DOM/明文接口不再覆盖） */
+    var k = line.match(/\[ONEKEY\]\s*(\{.*\})/);
+    if (k){
+      var q = JSON.parse(k[1]);
+      if (q.ok && q.live){
+        var D = G.data;
+        if (q.balance != null && String(q.balance) !== "") D.balance = String(q.balance);
+        /* curFeeTotal 是实时费用累计，不是官方「本月共消费」；
+           后者来自账单接口 historyBillInfo.realConsumeBill，本机抓包未包含 → 不写首页。 */
+        D.month = "";
+        if (q.feeTotal != null) D.feeTotal = String(q.feeTotal);
+        if (q.realFee != null)  D.realFee = String(q.realFee);
+        if (q.oweFee != null)   D.oweFee = String(q.oweFee);
+        if (q.point != null)    D.point = String(q.point);
+        D.plan = "";   /* 流量包名不是主套餐，绝不冒充 */
+        if (q.planNames)        D.planNames = q.planNames;
+        if (q.packs != null)    D.packs = q.packs;
+        if (q.usedTotal != null) D.usedTotal = q.usedTotal;
+        ["ft","fu","dt","du","ct","cu"].forEach(function(f){
+          if (q[f] != null && isFinite(parseFloat(q[f]))) D[f] = parseFloat(q[f]);
+        });
+        if (q.phone){
+          var ph = String(q.phone);
+          D.phone = ph.length === 11 ? ph.slice(0,3) + "****" + ph.slice(-4) : ph;
+        }
+        D.onekeyAt = q.refreshedAt || Date.now();
+        D.live = true;
+        D.source = "一键查接口 · 本地直连";
+        D.dead = !!q.dead;
+        saveData(); renderHome();
+        try { $("demoNote").style.display = "none"; } catch(e){}  /* 真实数据到达即隐藏示例提示 */
+        toast("一键查真实数据已直出（余额/实时话费/流量/通话/积分）");
+        if (q.dead && q.hint) logLine("[一键查] " + q.hint, "warnc");
+        (q.errors || []).forEach(function(e){ logLine("[一键查] " + e, "warnc"); });
+      } else {
+        (q.errors || []).forEach(function(e){ logLine("[一键查] " + e, "warnc"); });
+        logLine("[一键查] 未取到真实数据，保留其他通道结果", "gray");
+      }
+    }
+    var m = line.match(/\[OVERVIEW\]\s*(\{.*\})/);
+    if (m){
+      var o = JSON.parse(m[1]);
+      if (o.ok && o.live){
+        var locked = function(f){ return !(G.data && G.data.onekeyAt); };
+        if (o.balance != null && String(o.balance) !== "null" && String(o.balance) !== "" && locked()) G.data.balance = String(o.balance);
+        if (o.currentFee != null) G.data.currentFee = String(o.currentFee);
+        /* 明文接口不提供官方本月共消费，禁止回填 */
+        if (o.bean != null)       G.data.bean = String(o.bean);
+        if (o.coupon != null)     G.data.coupon = String(o.coupon);
+        if (o.seedOk != null)     G.data.seedOk = !!o.seedOk;
+        if (o.refreshedAt)        G.data.overviewAt = o.refreshedAt;
+        if (o.unusedPrize != null){ G.data.prize = String(o.unusedPrize); }
+        if (o.phone)       G.data.phone = String(o.phone);
+        if (o.notice)      G.data.notice = String(o.notice);
+        if (o.season)      G.data.season = String(o.season);
+        if (o.loginAt)     G.data.loginAt = String(o.loginAt);
+        if (o.cardNum != null && String(o.cardNum) !== "null") G.data.coupon = String(o.cardNum);
+        G.data.live = true;
+        G.data.overviewAt = Date.now();
+        G.data.source = "qwhdhub 明文接口";
+        if (o.tasks && o.tasks.length){
+          G.officialTasks = o.tasks;
+          renderOfficialTasks(o.tasks);
+        }
+        saveData(); renderHome();
+        toast("官方明文接口真实数据已回填（" + (o.taskCount || 0) + " 个任务）");
+      } else {
+        toast("概览未取到真实数据：" + (o.error || "登录态不可用") + " · 数值保持为空");
+      }
+    }
+    var f = line.match(/话费余额:\s*([\d.]+)\s*元/);
+    if (f){ G.data.balance = f[1]; G.data.updatedAt = Date.now(); saveData(); renderHome(); }
+    var c = line.match(/实时话费:\s*([\d.]+)\s*元/);
+    if (c){ G.data.month = c[1]; saveData(); renderHome(); }
+  } catch(e){}
+};
+window.__onDone = function(){
+  G.running = false;
+  $("btnRun").disabled = false; $("btnCheck").disabled = false;
+  $("btnRun").textContent = "▶ 开始执行"; $("btnCheck").textContent = "○ 仅查询";
+  logLine("[结束] 本轮运行完毕", "blue");
+  refresh();
+};
+window.__onOverviewDone = function(){
+  G.running = false;
+  logLine("[概览] 本轮检查完毕，结果见上方日志", "blue");
+  refresh();
+  if (G.chain === "overview") chainOfficial();   /* v2.2 启动链最后一步 */
+};
+window.__refresh = function(){ refresh(); };
+window.__onLoginDone = function(){
+  G.running = false;
+  logLine("[登录/保活] 本轮检查完毕，结果见上方日志", "blue");
+  try { CMCC.markLogin(); } catch(e){}
+  refresh(); renderLongTerm();
+};
+window.__onLogin = function(ok){
+  if (ok){ try { CMCC.markLogin(); } catch(e){} toast("长期凭证已保存，之后自动续期"); }
+  else toast("未完成授权，可到「我的」导入一次 HAR");
+  refresh(); renderLongTerm();
+};
+window.__back = function(){
+  if (G.view !== "home"){ switchView('home'); return true; }
+  return false;
+};
+
+document.addEventListener("DOMContentLoaded", function(){ boot(); renderLongTerm(); applyWbName(); });
+</script>
+</body>
+</html>

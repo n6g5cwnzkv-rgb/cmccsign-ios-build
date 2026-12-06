@@ -1,0 +1,191 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		C00000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = { C00000000000000000000002 = { CreatedOnToolsVersion = 16.0; }; };
+			};
+			buildConfigurationList = C00000000000000000000018 /* Build configuration list for PBXProject */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = ( en, Base, zh_CN, );
+			mainGroup = C00000000000000000000003;
+			productRefGroup = C00000000000000000000005 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = ( C00000000000000000000002 /* CmccSignApp */, );
+		};
+		C00000000000000000000002 /* CmccSignApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C00000000000000000000019 /* Build configuration list for PBXNativeTarget */;
+			buildPhases = (
+				C00000000000000000000015 /* Sources */,
+				C00000000000000000000016 /* Frameworks */,
+				C00000000000000000000017 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = CmccSignApp;
+			productName = CmccSignApp;
+			productReference = C0000000000000000000000D /* CmccSignApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C00000000000000000000003 = { isa = PBXGroup; children = ( C00000000000000000000004 /* CmccSignApp */, C00000000000000000000005 /* Products */, ); sourceTree = "<group>"; };
+		C00000000000000000000005 /* Products */ = {
+			isa = PBXGroup;
+			children = ( C0000000000000000000000D /* CmccSignApp.app */, );
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C00000000000000000000004 /* CmccSignApp */ = {
+			isa = PBXGroup;
+			children = (
+				P_APPDELEGATE /* AppDelegate.swift */,
+				P_VC /* ViewController.swift */,
+				P_BRIDGE /* Bridge.swift */,
+				P_ONEKEY /* Onekey.swift */,
+				P_CRYPTO /* Crypto.swift */,
+				C0000000000000000000000B /* Assets.xcassets */,
+				C0000000000000000000000C /* assets */,
+			);
+			path = CmccSignApp;
+			sourceTree = "<group>";
+		};
+		C0000000000000000000000D /* CmccSignApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CmccSignApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		P_APPDELEGATE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppDelegate.swift"; sourceTree = "<group>"; };
+		P_VC /* ViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ViewController.swift"; sourceTree = "<group>"; };
+		P_BRIDGE /* Bridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Bridge.swift"; sourceTree = "<group>"; };
+		P_ONEKEY /* Onekey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Onekey.swift"; sourceTree = "<group>"; };
+		P_CRYPTO /* Crypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Crypto.swift"; sourceTree = "<group>"; };
+		C0000000000000000000000B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C0000000000000000000000C /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = "<group>"; };
+		B_APPDELEGATE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = P_APPDELEGATE /* AppDelegate.swift */; };
+		B_VC /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = P_VC /* ViewController.swift */; };
+		B_BRIDGE /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = P_BRIDGE /* Bridge.swift */; };
+		B_ONEKEY /* Onekey.swift in Sources */ = {isa = PBXBuildFile; fileRef = P_ONEKEY /* Onekey.swift */; };
+		B_CRYPTO /* Crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = P_CRYPTO /* Crypto.swift */; };
+		C00000000000000000000013 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C0000000000000000000000B /* Assets.xcassets */; };
+		C00000000000000000000014 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = C0000000000000000000000C /* assets */; };
+		C00000000000000000000015 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B_APPDELEGATE /* AppDelegate.swift in Sources */,
+				B_VC /* ViewController.swift in Sources */,
+				B_BRIDGE /* Bridge.swift in Sources */,
+				B_ONEKEY /* Onekey.swift in Sources */,
+				B_CRYPTO /* Crypto.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C00000000000000000000016 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C00000000000000000000017 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C00000000000000000000013 /* Assets.xcassets in Resources */,
+				C00000000000000000000014 /* assets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C00000000000000000000018 /* Build configuration list for PBXProject */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( C0000000000000000000001A /* Debug */, C0000000000000000000001B /* Release */, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C00000000000000000000019 /* Build configuration list for PBXNativeTarget */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( C0000000000000000000001C /* Debug */, C0000000000000000000001D /* Release */, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0000000000000000000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		C0000000000000000000001B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		C0000000000000000000001C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CmccSignApp/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ( "$(inherited)", "@executable_path/Frameworks", );
+				MARKETING_VERSION = 2.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.cmccsign;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C0000000000000000000001D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CmccSignApp/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ( "$(inherited)", "@executable_path/Frameworks", );
+				MARKETING_VERSION = 2.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.cmccsign;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+	};
+}

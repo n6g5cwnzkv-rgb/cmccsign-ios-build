@@ -1,0 +1,90 @@
+{
+  "capturedAt": "",
+  "source": "",
+  "cookie": "",
+  "hlw_cookie": "",
+  "app_session_token": "",
+  "jwt_token": "",
+  "sso_act_url": "",
+  "sso_profile": "",
+  "phone": "187****0309",
+  "coc3_ticket": "",
+  "state": {
+    "login": {
+      "jwtToken": "",
+      "appSessionToken": "",
+      "actUrl": "",
+      "profile": {
+        "provinceCode": "290",
+        "cityCode": "0291",
+        "userCheckId": "45d06b6e5",
+        "carrierOperator": "002",
+        "appVersionCode": "12.5.8",
+        "took": 11
+      },
+      "refreshToken": "nt1Vr0NFbtKIcnEbSF3yQzvtsstgaqwA0549",
+      "token": "9wme48LS0Z33jTmXLMaE6Cc2wH7DC88U0829",
+      "userLoginV2Body": {
+        "ticket": "",
+        "ticketType": 11,
+        "businessType": "RIGHTS_MARKET",
+        "wxoaType": "",
+        "m1": "",
+        "m2": "",
+        "s1": "",
+        "s2": "",
+        "from": "",
+        "jsid": ""
+      },
+      "appTokenLoginBody": {
+        "jwtToken": "",
+        "token": "",
+        "provinceCode": "290",
+        "cityCode": "0291",
+        "userCheckId": "45d06b6e5",
+        "carrierOperator": "002",
+        "appVersionCode": "12.5.8",
+        "took": 11
+      },
+      "sid": "",
+      "ssoLoginUrl": ""
+    },
+    "phone": "187****0309"
+  },
+  "onekey": {
+    "capturedAt": "2026-12-06 10:12:08",
+    "source": "ProxyPin12-6_10_12_08.har",
+    "host": "clientaccess.10086.cn",
+    "cookie": "",
+    "ua": "",
+    "xqen": "2",
+    "reqKey": "bAIgvwAuA4tbDr9d",
+    "respKey": "GS7VelkJl5IT1uwQ",
+    "tokKey": "bAIgvwAuA4tbDr9d",
+    "iv": "",
+    "salt": "Leadeon/SecurityOrganization",
+    "template": {
+      "tel": "",
+      "sv": "27.3",
+      "nt": "5",
+      "sn": "iPhone18,4",
+      "prov": "290",
+      "t": "",
+      "imei": "",
+      "city": "0291",
+      "ctid": "",
+      "en": "0",
+      "sp": "1260x2736",
+      "reqBody": {
+        "cellNum": ""
+      },
+      "cid": "",
+      "xk": "",
+      "xc": "B2000",
+      "ak": "",
+      "cv": "12.5.8",
+      "sb": "apple",
+      "st": 2
+    }
+  }
+}

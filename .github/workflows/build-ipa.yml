@@ -1,0 +1,136 @@
+name: Build IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+env:
+  PROJECT: CmccSignApp.xcodeproj
+  SCHEME: CmccSignApp
+  CONFIG: Release
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore binary assets
+        run: |
+          set -euo pipefail
+          while IFS= read -r b64; do
+            [ -z "$b64" ] && continue
+            target="${b64%.b64}"
+            mkdir -p "$(dirname "$target")"
+            base64 -D < "$b64" > "$target"
+            echo "restored $target"
+          done < <(find . -name '*.b64' -type f)
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: 'latest-stable'
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      # ===== 有证书：导入 p12 + 描述文件，走签名模式 =====
+      - name: Import signing assets
+        id: sign
+        if: ${{ secrets.IOS_P12_BASE64 != '' && secrets.IOS_PROVISION_BASE64 != '' }}
+        env:
+          P12_B64: ${{ secrets.IOS_P12_BASE64 }}
+          P12_PWD: ${{ secrets.IOS_P12_PASSWORD }}
+          PROV_B64: ${{ secrets.IOS_PROVISION_BASE64 }}
+          KC_PWD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KC="$RUNNER_TEMP/cmcc.keychain-db"
+          KC_PASS="${KC_PWD:-cmcc-ci}"
+          security create-keychain -p "$KC_PASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KC_PASS" "$KC"
+          echo "$P12_B64" | base64 -D > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$P12_PWD" -A -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          PP_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$PP_DIR"
+          echo "$PROV_B64" | base64 -D > "$PP_DIR/cmcc.mobileprovision"
+          echo "has_signing=true" >> "$GITHUB_OUTPUT"
+
+      - name: Archive (signed)
+        if: steps.sign.outputs.has_signing == 'true'
+        env:
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+          BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
+        run: |
+          set -euo pipefail
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration "$CONFIG" \
+            -sdk iphoneos -archivePath "$RUNNER_TEMP/cmcc.xcarchive" \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$TEAM" \
+            PRODUCT_BUNDLE_IDENTIFIER="${BUNDLE_ID:-com.example.cmccsign}" \
+            archive
+
+      - name: Export signed IPA
+        if: steps.sign.outputs.has_signing == 'true'
+        env:
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>development</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>compileBitcode</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/cmcc.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export"
+          cp "$RUNNER_TEMP/export/CmccSignApp.ipa" "$GITHUB_WORKSPACE/CmccSignApp-signed.ipa"
+
+      # ===== 无证书：出 unsigned IPA，交给本地自签 =====
+      - name: Archive (unsigned / ad-hoc)
+        if: steps.sign.outputs.has_signing != 'true'
+        run: |
+          set -euo pipefail
+          # ad-hoc 签名：不需要任何证书，但保留完整 CodeSignature 结构，
+          # 本地 Sideloadly / AltStore / zsign 重签更稳
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration "$CONFIG" \
+            -sdk iphoneos -archivePath "$RUNNER_TEMP/cmcc.xcarchive" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" \
+            archive
+
+      - name: Pack unsigned IPA
+        if: steps.sign.outputs.has_signing != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf Payload && mkdir -p Payload
+          cp -R "$RUNNER_TEMP/cmcc.xcarchive/Products/Applications/CmccSignApp.app" Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload CmccSignApp-unsigned.ipa
+
+      - name: Verify IPA
+        run: |
+          set -euo pipefail
+          IPA=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.ipa' | head -1)
+          test -n "$IPA"
+          unzip -l "$IPA" | head -20
+          echo "IPA=$IPA"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: CmccSignApp-IPA
+          path: ./*.ipa
+          if-no-files-found: error
+          retention-days: 30
