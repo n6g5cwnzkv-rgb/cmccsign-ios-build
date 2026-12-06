@@ -1,13 +1,15 @@
 //
 //  ViewController.swift
 //  CmccSignApp iOS — 全屏 WKWebView + CMCC shim + CoreMotion 陀螺仪视差
+//  v2.10: 开启原生滚动；接入 UIDocumentPicker 真文件导入；safe-area 适配
 //
 
 import UIKit
 import WebKit
 import CoreMotion
+import UniformTypeIdentifiers
 
-class ViewController: UIViewController, WKUIDelegate {
+class ViewController: UIViewController, WKUIDelegate, UIDocumentPickerDelegate {
 
     var web: WKWebView!
     private var bridge: Bridge!
@@ -29,17 +31,52 @@ class ViewController: UIViewController, WKUIDelegate {
 
         web = WKWebView(frame: .zero, configuration: config)
         web.uiDelegate = self
-        web.scrollView.isScrollEnabled = false
+        // v2.10 关键修复：允许页面原生上下滚动（旧版误关导致 H5 铺满无法查看下方内容）
+        web.scrollView.isScrollEnabled = true
+        web.scrollView.bounces = true
+        web.scrollView.decelerationRate = .normal
         web.backgroundColor = UIColor(hex: "#050A1E")
         view = web
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // 刘海屏：让 H5 用 env(safe-area-inset-*) 自行留白，原生不做额外 inset
+        if #available(iOS 15.0, *) {
+            web.scrollView.contentInsetAdjustmentBehavior = .never
+        }
         if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "assets") {
             web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
+        // 凭证状态由 Swift 推送给 H5 全局变量，供同步 CMCC.onekeyStatus() 读取
+        bridge.pushOnekeyStatus()
         startTilt()
+    }
+
+    // MARK: - 文件导入（HAR / cookie.txt / onekey.json）
+    func presentFilePicker() {
+        var types: [UTType] = [.json, .plainText, .text]
+        if let har = UTType(filenameExtension: "har") { types.append(har) }
+        if let log = UTType(filenameExtension: "log") { types.append(log) }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+        picker.delegate = self
+        picker.allowsMultipleSelection = false
+        picker.modalPresentationStyle = .formSheet
+        present(picker, animated: true)
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        bridge.emit("window.__onLog&&window.__onLog('[导入] 已取消选择文件')")
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController,
+                        didPickDocumentsAt urls: [URL]) {
+        guard let url = urls.first else { return }
+        let name = url.lastPathComponent
+        let text = (try? String(contentsOf: url, encoding: .utf8))
+            ?? (try? String(contentsOf: url, encoding: .unicode))
+            ?? ""
+        bridge.handleImportedFile(text: text, name: name)
     }
 
     private func startTilt() {
@@ -69,6 +106,9 @@ struct BridgeShim {
       function call(method,arg){
         try{ window.webkit.messageHandlers.cmcc.postMessage({method:method,arg:arg||''}); }catch(e){}
       }
+      // v2.10: 真值状态由 Swift 写入；同步桥不再返回硬编码假值
+      var LIVE = { onekeyStatus: null, statusJson: null };
+      window.__setIOSStatus = function(which, value){ LIVE[which] = value; };
       var prefs = {
         workbenchName: '星轨工作台',
         gold: {exchange:false, price:false},
@@ -99,7 +139,7 @@ struct BridgeShim {
         openWebHall: function(){ call('openWebHall',''); return 'OK'; },
         // ---- 同步查询 ----
         boot: function(){ return j(prefs.boot); },
-        onekeyStatus: function(){ return j({has:true, capturedAt:'内置种子', source:'iOS 内置', fromImport:false}); },
+        onekeyStatus: function(){ return LIVE.onekeyStatus || j({has:false, capturedAt:'未配置', source:'', fromImport:false}); },
         backgroundData: function(){ return ''; },
         goldConfig: function(){ return j(prefs.gold); },
         logSnapshot: function(){ return prefs.logs; },
