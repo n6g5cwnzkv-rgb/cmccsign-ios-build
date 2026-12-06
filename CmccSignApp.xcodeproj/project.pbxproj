@@ -11,6 +11,7 @@
 			C00000000000000000000015 /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000010 /* Bridge.swift */; };
 			C00000000000000000000016 /* Onekey.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000011 /* Onekey.swift */; };
 			C00000000000000000000017 /* Crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000012 /* Crypto.swift */; };
+			C0000000000000000000001D /* AutoEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0000000000000000000001C /* AutoEngine.swift */; };
 			C00000000000000000000018 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C0000000000000000000000B /* Assets.xcassets */; };
 			C00000000000000000000019 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = C0000000000000000000000C /* assets */; };
 		/* End PBXBuildFile section */
@@ -20,6 +21,7 @@
 			C00000000000000000000010 /* Bridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Bridge.swift"; sourceTree = "<group>"; };
 			C00000000000000000000011 /* Onekey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Onekey.swift"; sourceTree = "<group>"; };
 			C00000000000000000000012 /* Crypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Crypto.swift"; sourceTree = "<group>"; };
+			C0000000000000000000001C /* AutoEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AutoEngine.swift"; sourceTree = "<group>"; };
 			C0000000000000000000000B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 			C0000000000000000000000C /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = "<group>"; };
 			C0000000000000000000000D /* CmccSignApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CmccSignApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -56,6 +58,7 @@
 					C00000000000000000000010 /* Bridge.swift */,
 					C00000000000000000000011 /* Onekey.swift */,
 					C00000000000000000000012 /* Crypto.swift */,
+					C0000000000000000000001C /* AutoEngine.swift */,
 					C0000000000000000000000B /* Assets.xcassets */,
 					C0000000000000000000000C /* assets */,
 				);
@@ -123,6 +126,7 @@
 					C00000000000000000000015 /* Bridge.swift in Sources */,
 					C00000000000000000000016 /* Onekey.swift in Sources */,
 					C00000000000000000000017 /* Crypto.swift in Sources */,
+					C0000000000000000000001D /* AutoEngine.swift in Sources */,
 				);
 				runOnlyForDeploymentPostprocessing = 0;
 			};
