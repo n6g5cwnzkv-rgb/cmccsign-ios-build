@@ -1,1 +1,416 @@
-Ly8KLy8gIEF1dG9FbmdpbmUuc3dpZnQKLy8gIENtY2NTaWduQXBwIGlPUyDigJQg5Y6f55Sf6Ieq5Yqo5YyW5byV5pOO77yIU3dpZnQg54mIIHYyLjEy77yJCi8vCi8vICBBbmRyb2lkIOeJiOeahCBDUHl0aG9uIOW8leaTjuivt+axguWxguaYr+e6ryBIVFRQICsgQ29va2llICsg5Zu65a6aIEhlYWRlcu+8iOaXoOetvuWQje+8ie+8jAovLyAg5Zug5q2kIGlPUyDnlKggU3dpZnQg55u05o6l5aSN5Yi75qC45b+D6ZO+6Lev77yM5LiN5L6d6LWWIFB5dGhvbiDov5DooYzml7bjgIIKLy8gIOimhueblu+8mueZu+W9leagoemqjCAvIOavj+aXpeetvuWIsCAvIEFJ6LGG5Lu75Yqh6aKG5Y+W5LiO5a6M5oiQIC8g5L+d5rS7IC8g5Y+q6K+75L2T5qOA44CCCi8vCgppbXBvcnQgRm91bmRhdGlvbgoKY2xhc3MgQXV0b0VuZ2luZSB7CiAgICBzdGF0aWMgbGV0IGJhc2UgPSAiaHR0cHM6Ly93eC4xMDA4Ni5jbiIKICAgIHN0YXRpYyBsZXQgYXBpID0gYmFzZSArICIvcXdoZGh1Yi9hcGkvbWFyayIKICAgIHN0YXRpYyBsZXQgcmVmZXJlciA9IGJhc2UgKyAiL3F3aGRodWIvcXdoZG1hcmsvMTAyMTEyMjMwMSIKICAgIHN0YXRpYyBsZXQgb3BlbkVudHJ5ID0gYmFzZSArICIvaGx3eXhoZGh1Yi9hY3Qtd2VkcmVjaGFyZ2UvaW5kZXguaHRtbD9wYWdlSWQ9MTg0OTAwODY3NTY5OTY1MDU2MCIKICAgIHN0YXRpYyBsZXQgc2lnblNhbHQgPSAiNHhhbmk1MXp3NGFva3cydHY3M2kyMDZlYXN2Y250ZjIiCiAgICBzdGF0aWMgbGV0IHVhID0gIk1vemlsbGEvNS4wIChpUGhvbmU7IENQVSBpUGhvbmUgT1MgMThfNyBsaWtlIE1hYyBPUyBYKSBBcHBsZVdlYktpdC82MDUuMS4xNSAoS0hUTUwsIGxpa2UgR2Vja28pIE1vYmlsZS8xNUUxNDgvd2t3ZWJ2aWV3IGxlYWRlb24vMTIuNS42L0NNQ0NJVCIKCiAgICB2YXIgb25Mb2c6ICgoU3RyaW5nKSAtPiBWb2lkKT8KICAgIHByaXZhdGUgdmFyIHN0b3BwZWQgPSBmYWxzZQogICAgcHJpdmF0ZSB2YXIgZHJ5ID0gZmFsc2UKICAgIHByaXZhdGUgbGV0IGNvb2tpZTogU3RyaW5nCiAgICBwcml2YXRlIGxldCB1c2VyQWdlbnQ6IFN0cmluZwogICAgcHJpdmF0ZSB2YXIgd3JpdGVzID0gMAogICAgcHJpdmF0ZSB2YXIgb2tDb3VudCA9IDAKICAgIHByaXZhdGUgdmFyIGZhaWxDb3VudCA9IDAKICAgIHByaXZhdGUgdmFyIHNraXBDb3VudCA9IDAKICAgIHByaXZhdGUgdmFyIG5ldENvdW50ID0gMAoKICAgIGluaXQoY29va2llOiBTdHJpbmcsIHVhOiBTdHJpbmc/KSB7CiAgICAgICAgc2VsZi5jb29raWUgPSBjb29raWUKICAgICAgICBzZWxmLnVzZXJBZ2VudCA9ICh1YT8uaXNFbXB0eSA9PSBmYWxzZSkgPyB1YSEgOiBTZWxmLnVhCiAgICB9CgogICAgZnVuYyBzdG9wKCkgeyBzdG9wcGVkID0gdHJ1ZSB9CiAgICBwcml2YXRlIGZ1bmMgbG9nKF8gczogU3RyaW5nKSB7IG9uTG9nPyhzKSB9CiAgICBwcml2YXRlIGZ1bmMgYWN0aXZlKCkgLT4gQm9vbCB7ICFzdG9wcGVkIH0KCiAgICAvLyBNQVJLOiAtIEhUVFAg5bGC77yI5LiOIEFuZHJvaWQgQ29va2llS2VlcGVyLmhlYWRlcnMg5LiA6Ie077yJCgogICAgcHJpdmF0ZSBmdW5jIGhlYWRlcnMoXyByZWZlcmVyVmFsdWU6IFN0cmluZz8pIC0+IFtTdHJpbmc6IFN0cmluZ10gewogICAgICAgIHJldHVybiBbCiAgICAgICAgICAgICJVc2VyLUFnZW50IjogdXNlckFnZW50LAogICAgICAgICAgICAiUmVmZXJlciI6IHJlZmVyZXJWYWx1ZSA/PyBTZWxmLnJlZmVyZXIsCiAgICAgICAgICAgICJPcmlnaW4iOiBTZWxmLmJhc2UsCiAgICAgICAgICAgICJDb250ZW50LVR5cGUiOiAiYXBwbGljYXRpb24vanNvbjtjaGFyc2V0PVVURi04IiwKICAgICAgICAgICAgIngtcmVxdWVzdGVkLXdpdGgiOiAiWE1MSHR0cFJlcXVlc3QiLAogICAgICAgICAgICAibG9naW4tY2hlY2siOiAiMSIsCiAgICAgICAgICAgICJDb29raWUiOiBjb29raWUsCiAgICAgICAgICAgICJBY2NlcHQiOiAiYXBwbGljYXRpb24vanNvbiwgdGV4dC9wbGFpbiwgKi8qIgogICAgICAgIF0KICAgIH0KCiAgICBwcml2YXRlIGZ1bmMgcmF3KF8gbWV0aG9kOiBTdHJpbmcsIF8gdXJsOiBTdHJpbmcsCiAgICAgICAgICAgICAgICAgICAgIF8gYm9keTogW1N0cmluZzogQW55XT8sIF8gcmVmZXJlclZhbHVlOiBTdHJpbmc/KSAtPiAoSW50LCBTdHJpbmcpIHsKICAgICAgICBndWFyZCBsZXQgdSA9IFVSTChzdHJpbmc6IHVybCkgZWxzZSB7IHJldHVybiAoMCwgImJhZCB1cmwiKSB9CiAgICAgICAgdmFyIHJlcSA9IFVSTFJlcXVlc3QodXJsOiB1KQogICAgICAgIHJlcS5odHRwTWV0aG9kID0gbWV0aG9kCiAgICAgICAgcmVxLnRpbWVvdXRJbnRlcnZhbCA9IDIwCiAgICAgICAgZm9yIChrLCB2KSBpbiBoZWFkZXJzKHJlZmVyZXJWYWx1ZSkgeyByZXEuc2V0VmFsdWUodiwgZm9ySFRUUEhlYWRlckZpZWxkOiBrKSB9CiAgICAgICAgaWYgbGV0IGIgPSBib2R5LCBsZXQgZCA9IHRyeT8gSlNPTlNlcmlhbGl6YXRpb24uZGF0YSh3aXRoSlNPTk9iamVjdDogYiwgb3B0aW9uczogW10pIHsKICAgICAgICAgICAgcmVxLmh0dHBCb2R5ID0gZAogICAgICAgIH0KICAgICAgICBkbyB7CiAgICAgICAgICAgIGxldCAoZGF0YSwgcmVzcCkgPSB0cnkgVVJMU2Vzc2lvbi5zaGFyZWQuc3luY2hyb25vdXNEYXRhVGFzayh3aXRoOiByZXEpCiAgICAgICAgICAgIGxldCBjb2RlID0gKHJlc3AgYXM/IEhUVFBVUkxSZXNwb25zZSk/LnN0YXR1c0NvZGUgPz8gMAogICAgICAgICAgICByZXR1cm4gKGNvZGUsIFN0cmluZyhkYXRhOiBkYXRhLCBlbmNvZGluZzogLnV0ZjgpID8/ICIiKQogICAgICAgIH0gY2F0Y2ggewogICAgICAgICAgICByZXR1cm4gKDAsIGVycm9yLmxvY2FsaXplZERlc2NyaXB0aW9uKQogICAgICAgIH0KICAgIH0KCiAgICBAZGlzY2FyZGFibGVSZXN1bHQKICAgIHByaXZhdGUgZnVuYyBwb3N0KF8gcGF0aDogU3RyaW5nLCBfIGJvZHk6IFtTdHJpbmc6IEFueV0gPSBbOl0sCiAgICAgICAgICAgICAgICAgICAgICB3cml0ZTogQm9vbCA9IHRydWUsIHJlZmVyZXIgcmVmZXJlclZhbHVlOiBTdHJpbmc/ID0gbmlsKSAtPiBbU3RyaW5nOiBBbnldIHsKICAgICAgICBpZiB3cml0ZSAmJiBkcnkgewogICAgICAgICAgICBza2lwQ291bnQgKz0gMQogICAgICAgICAgICBsb2coIiAgW2RyeV0gUE9TVCBcKHBhdGgpIikKICAgICAgICAgICAgcmV0dXJuIFsiY29kZSI6ICJEUllfUlVOIl0KICAgICAgICB9CiAgICAgICAgbGV0IHVybCA9IHBhdGguaGFzUHJlZml4KCJodHRwIikgPyBwYXRoCiAgICAgICAgICAgICAgICA6IFNlbGYuYXBpICsgKHBhdGguaGFzUHJlZml4KCIvIikgPyBwYXRoIDogIi8iICsgcGF0aCkKICAgICAgICBpZiB3cml0ZSB7IHdyaXRlcyArPSAxIH0KICAgICAgICBsZXQgKGNvZGUsIHRleHQpID0gcmF3KCJQT1NUIiwgdXJsLCBib2R5LCByZWZlcmVyVmFsdWUpCiAgICAgICAgZ3VhcmQgY29kZSA9PSAyMDAgZWxzZSB7CiAgICAgICAgICAgIG5ldENvdW50ICs9IDEKICAgICAgICAgICAgbG9nKCIgIFtmYWlsXSBcKHBhdGgpIEhUVFAgXChjb2RlKSBcKFN0cmluZyh0ZXh0LnByZWZpeCg2MCkpKSIpCiAgICAgICAgICAgIHJldHVybiBbImNvZGUiOiAiTkVUX0VSUk9SIiwgIm1zZyI6ICJIVFRQIFwoY29kZSkiXQogICAgICAgIH0KICAgICAgICBndWFyZCBsZXQgb2JqID0gcGFyc2VKU09OKHRleHQpIGVsc2UgewogICAgICAgICAgICBuZXRDb3VudCArPSAxCiAgICAgICAgICAgIGxvZygiICBbZmFpbF0gXChwYXRoKSDpnZ4gSlNPTiBcKFN0cmluZyh0ZXh0LnByZWZpeCg4MCkpKSIpCiAgICAgICAgICAgIHJldHVybiBbImNvZGUiOiAiUEFSU0VfRVJST1IiLCAibXNnIjogU3RyaW5nKHRleHQucHJlZml4KDgwKSldCiAgICAgICAgfQogICAgICAgIHJldHVybiBvYmoKICAgIH0KCiAgICBwcml2YXRlIGZ1bmMgcGFyc2VKU09OKF8gczogU3RyaW5nKSAtPiBbU3RyaW5nOiBBbnldPyB7CiAgICAgICAgZ3VhcmQgbGV0IGQgPSBzLmRhdGEodXNpbmc6IC51dGY4KSBlbHNlIHsgcmV0dXJuIG5pbCB9CiAgICAgICAgcmV0dXJuICh0cnk/IEpTT05TZXJpYWxpemF0aW9uLmpzb25PYmplY3Qod2l0aDogZCkpIGFzPyBbU3RyaW5nOiBBbnldCiAgICB9CgogICAgcHJpdmF0ZSBmdW5jIGlzT0soXyBvOiBbU3RyaW5nOiBBbnldKSAtPiBCb29sIHsKICAgICAgICBpZiBsZXQgYyA9IG9bImNvZGUiXSBhcz8gU3RyaW5nLCBjID09ICJTVUNDRVNTIiB7IHJldHVybiB0cnVlIH0KICAgICAgICBpZiBsZXQgcyA9IG9bInN1Y2Nlc3MiXSBhcz8gQm9vbCwgcyB7IHJldHVybiB0cnVlIH0KICAgICAgICByZXR1cm4gZmFsc2UKICAgIH0KCiAgICBwcml2YXRlIGZ1bmMgbXNnKF8gbzogW1N0cmluZzogQW55XSkgLT4gU3RyaW5nIHsKICAgICAgICBpZiBsZXQgbSA9IG9bIm1zZyJdIGFzPyBTdHJpbmcsICFtLmlzRW1wdHkgeyByZXR1cm4gbSB9CiAgICAgICAgaWYgbGV0IGMgPSBvWyJjb2RlIl0gYXM/IFN0cmluZyB7IHJldHVybiBjIH0KICAgICAgICBpZiBsZXQgcyA9IG9bInN0YXR1cyJdIGFzPyBTdHJpbmcgeyByZXR1cm4gcyB9CiAgICAgICAgcmV0dXJuICIiCiAgICB9CgogICAgcHJpdmF0ZSBmdW5jIGRhdGEoXyBvOiBbU3RyaW5nOiBBbnldKSAtPiBbU3RyaW5nOiBBbnldIHsKICAgICAgICByZXR1cm4gb1siZGF0YSJdIGFzPyBbU3RyaW5nOiBBbnldID8/IFs6XQogICAgfQoKICAgIHByaXZhdGUgZnVuYyBpbnRWYWwoXyB2OiBBbnk/KSAtPiBJbnQgewogICAgICAgIGlmIGxldCBuID0gdiBhcz8gTlNOdW1iZXIgeyByZXR1cm4gbi5pbnRWYWx1ZSB9CiAgICAgICAgaWYgbGV0IHMgPSB2IGFzPyBTdHJpbmcgeyByZXR1cm4gSW50KHMpID8/IDAgfQogICAgICAgIHJldHVybiAwCiAgICB9CgogICAgcHJpdmF0ZSBmdW5jIHRvZGF5U3RyaW5nKCkgLT4gU3RyaW5nIHsKICAgICAgICBsZXQgZiA9IERhdGVGb3JtYXR0ZXIoKQogICAgICAgIGYuZGF0ZUZvcm1hdCA9ICJ5eXl5TU1kZCIKICAgICAgICBmLnRpbWVab25lID0gVGltZVpvbmUoc2Vjb25kc0Zyb21HTVQ6IDggKiAzNjAwKQogICAgICAgIHJldHVybiBmLnN0cmluZyhmcm9tOiBEYXRlKCkpCiAgICB9CgogICAgLy8gTUFSSzogLSDnmbvlvZUgLyDmpoLop4gKCiAgICBmdW5jIHZhbGlkYXRlKCkgLT4gQm9vbCB7CiAgICAgICAgbGV0IHIgPSBwb3N0KCIvdXNlci9pbmZvIiwgWyJhcHBWZXJzaW9uIjogIjEyLjUuNiIsICJtaW5pVmVyc2lvbiI6ICIiXSwgd3JpdGU6IGZhbHNlKQogICAgICAgIGlmIGlzT0socikgewogICAgICAgICAgICBsZXQgbmFtZSA9IGRhdGEocilbIm5pY2tOYW1lIl0gYXM/IFN0cmluZyA/PyAiIgogICAgICAgICAgICBsb2coIiAg55m75b2V5pyJ5pWIIiArIChuYW1lLmlzRW1wdHkgPyAiIiA6ICIgwrcgXChuYW1lKSIpKQogICAgICAgICAgICByZXR1cm4gdHJ1ZQogICAgICAgIH0KICAgICAgICBsb2coIiAg55m75b2V5oCB5aSx5pWI77yaXChtc2cocikpIikKICAgICAgICByZXR1cm4gZmFsc2UKICAgIH0KCiAgICBmdW5jIHJlbG9naW4oKSB7CiAgICAgICAgbG9nKCI9PSDliLfmlrDnmbvlvZXmgIEgPT0iKQogICAgICAgIGlmIHZhbGlkYXRlKCkgeyBsb2coIiAg5b2T5YmNIENvb2tpZSDmnInmlYjvvIzml6DpnIDph43nmbsiKTsgcmV0dXJuIH0KICAgICAgICBsb2coIiAgaU9TIOacqumaj+WMheWvvOWFpSBzdGF0ZS5qc29uIOmVv+acn+WHreivge+8jOaXoOazleiHquWKqCBTU08g5o2i56WoIikKICAgICAgICBsb2coIiAg5aSE55CG77ya5Yiw44CM5oiR55qE44CN4oaSIOWvvOWFpSBIQVIgLyBjb29raWUudHh0IOabtOaWsOeZu+W9leaAgSIpCiAgICB9CgogICAgZnVuYyBvdmVydmlldygpIHsKICAgICAgICBsb2coIj09IOWPquivu+S9k+ajgCDCtyBTd2lmdCDljp/nlJ/lvJXmk44gPT0iKQogICAgICAgIGd1YXJkICFjb29raWUuaXNFbXB0eSBlbHNlIHsgbG9nKCIgIOacquaJvuWIsOeZu+W9lSBDb29raWXvvJror7fliLDjgIzmiJHnmoTjgI3lr7zlhaUgSEFSIik7IHJldHVybiB9CiAgICAgICAgZ3VhcmQgdmFsaWRhdGUoKSBlbHNlIHsgcmV0dXJuIH0KICAgICAgICBsZXQgc3QgPSBwb3N0KCIvbWFyazMxL21hcmtzdGF0dXMiLCBbOl0sIHdyaXRlOiBmYWxzZSkKICAgICAgICBsZXQgY2FsID0gZGF0YShzdClbIm1hcmtzdGF0dXMiXSBhcz8gW1tTdHJpbmc6IEFueV1dID8/IFtdCiAgICAgICAgbGV0IHNpZ25lZCA9IGNhbC5maWx0ZXIgeyBbIjEiLCAiMiJdLmNvbnRhaW5zKFN0cmluZyhkZXNjcmliaW5nOiAkMFsic3RhdHVzIl0gPz8gIiIpKSB9LmNvdW50CiAgICAgICAgbG9nKCIgIOacrOaciOW3suetvuWIsCBcKHNpZ25lZCkg5aSpIikKICAgICAgICBsZXQgdCA9IHBvc3QoIi90YXNrL3Rhc2tMaXN0IiwgWyJjbGllbnQiOiAiYXBwIiwgImNsaWVudFZlcnNpb24iOiAiMTIuNS42IiwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICJtYXJrZXROYW1lIjogIiIsICJwYWdlTm8iOiAxLCAicGFnZVNpemUiOiAxMDBdLCB3cml0ZTogZmFsc2UpCiAgICAgICAgaWYgaXNPSyh0KSB7CiAgICAgICAgICAgIGxldCB0ZCA9IGRhdGEodCkKICAgICAgICAgICAgbGV0IGxpc3QgPSB0ZFsidGFza3MiXSBhcz8gW1tTdHJpbmc6IEFueV1dID8/IHRkWyJ0YXNrTGlzdHMiXSBhcz8gW1tTdHJpbmc6IEFueV1dID8/IFtdCiAgICAgICAgICAgIGxvZygiICDmtLvliqjku7vliqEgXChsaXN0LmNvdW50KSDkuKogwrcg5b2T5YmNIEFJ6LGGIFwoU3RyaW5nKGRlc2NyaWJpbmc6IHRkWyJjdXJyZW50RmVlIl0gPz8gIi0tIikpIikKICAgICAgICB9IGVsc2UgewogICAgICAgICAgICBsb2coIiAg5Lu75Yqh5YiX6KGo6K+75Y+W5aSx6LSl77yaXChtc2codCkpIikKICAgICAgICB9CiAgICAgICAgbG9nKCI9PSDkvZPmo4DlrozmiJAgPT0iKQogICAgfQoKICAgIGZ1bmMga2VlcGFsaXZlKCkgewogICAgICAgIGxvZygiPT0g56Wo5o2u5L+d5rS7ID09IikKICAgICAgICBndWFyZCAhY29va2llLmlzRW1wdHkgZWxzZSB7IGxvZygiICDmnKrmib7liLDnmbvlvZUgQ29va2ll77ya6K+35Yiw44CM5oiR55qE44CN5a+85YWlIEhBUiIpOyByZXR1cm4gfQogICAgICAgIGlmICF2YWxpZGF0ZSgpIHsgbG9nKCIgIOS/nea0u+Wksei0pe+8mueZu+W9leaAgeWkseaViO+8jOivt+mHjeaWsOWvvOWFpSBIQVIiKTsgcmV0dXJuIH0KICAgICAgICBsZXQgciA9IHBvc3QoIi9tYXJrMzEvbWFya3N0YXR1cyIsIFs6XSwgd3JpdGU6IGZhbHNlKQogICAgICAgIGlmIGlzT0socikgfHwgclsiY29kZSJdID09IG5pbCB7IGxvZygiICDkv53mtLvlrozmiJDvvIznpajmja7lt7Lnu63mnJ8iKSB9CiAgICAgICAgZWxzZSB7IGxvZygiICDkv53mtLvlk43lupTvvJpcKG1zZyhyKSkiKSB9CiAgICB9CgogICAgZnVuYyBzZWVkUmVmcmVzaCgpIHsKICAgICAgICBsb2coIj09IOenjeWtkOelqOS/nemynCA9PSIpCiAgICAgICAgbG9nKCIgIEFJ6LGG6IuX6ZyAIGNvYzNfdGlja2V077yI5oqT5YyFIGRldi5jb2MuMTAwODYuY24g5pW05q61IENvb2tpZe+8iSIpCiAgICAgICAgbG9nKCIgIOW9k+WJjSBpT1Mg5YyF5pyq5o6l5YWl6K+l5a2X5q6177yM6K+35Yiw44CM5oiR55qE44CN5L+d6Zmp5bqT5omL5Yqo5qCh5a+577yb5LiA6ZSu5p+l5LiO562+5Yiw5LiN5Y+X5b2x5ZONIikKICAgIH0KCiAgICAvLyBNQVJLOiAtIOavj+aXpeetvuWIsAoKICAgIGZ1bmMgc2lnbigpIHsKICAgICAgICBsb2coIj09IOmYtuautTEg5q+P5pel562+5YiwID09IikKICAgICAgICBsZXQgc3QgPSBwb3N0KCIvbWFyazMxL21hcmtzdGF0dXMiLCBbOl0sIHdyaXRlOiBmYWxzZSkKICAgICAgICBsZXQgY2FsID0gZGF0YShzdClbIm1hcmtzdGF0dXMiXSBhcz8gW1tTdHJpbmc6IEFueV1dID8/IFtdCiAgICAgICAgbGV0IHRvZGF5ID0gdG9kYXlTdHJpbmcoKQogICAgICAgIHZhciBjdXJyZW50ID0gIiIKICAgICAgICBmb3IgeCBpbiBjYWwgd2hlcmUgU3RyaW5nKGRlc2NyaWJpbmc6IHhbImRhdGUiXSA/PyAiIikgPT0gdG9kYXkgewogICAgICAgICAgICBjdXJyZW50ID0gU3RyaW5nKGRlc2NyaWJpbmc6IHhbInN0YXR1cyJdID8/ICIiKQogICAgICAgIH0KICAgICAgICBpZiBjdXJyZW50ID09ICIxIiB8fCBjdXJyZW50ID09ICIyIiB7CiAgICAgICAgICAgIHNraXBDb3VudCArPSAxCiAgICAgICAgICAgIGxvZygiICDku4rml6Xlt7Lnrb7liLDvvIjnirbmgIEgXChjdXJyZW50Ke+8iSIpCiAgICAgICAgICAgIGNsYWltQ2hhbmNlKG5pbCkKICAgICAgICAgICAgcmV0dXJuCiAgICAgICAgfQogICAgICAgIGxldCByID0gcG9zdCgiL21hcmszMS9kb21hcmsiLCBbImRhdGUiOiB0b2RheV0pCiAgICAgICAgaWYgaXNPSyhyKSB7CiAgICAgICAgICAgIG9rQ291bnQgKz0gMQogICAgICAgICAgICBsb2coIiAg562+5Yiw5oiQ5YqfIikKICAgICAgICAgICAgY2xhaW1DaGFuY2UoZGF0YShyKVsidGFza0F3YXJkQ2hhbmNlIl0gYXM/IFtbU3RyaW5nOiBBbnldXSkKICAgICAgICB9IGVsc2UgaWYgbXNnKHIpLmNvbnRhaW5zKCLlt7Lnrb7liLAiKSB8fCBTdHJpbmcoZGVzY3JpYmluZzogclsic3RhdHVzIl0gPz8gIiIpID09ICJIQVZFX01BUktFRCIgewogICAgICAgICAgICBza2lwQ291bnQgKz0gMQogICAgICAgICAgICBsb2coIiAg5LuK5pel5bey562+5Yiw77yI5pyN5Yqh56uv56Gu6K6k77yJIikKICAgICAgICB9IGVsc2UgewogICAgICAgICAgICBmYWlsQ291bnQgKz0gMQogICAgICAgICAgICBsb2coIiAg562+5Yiw5aSx6LSl77yaXChtc2cocikpIikKICAgICAgICB9CiAgICB9CgogICAgcHJpdmF0ZSBmdW5jIGNsYWltQ2hhbmNlKF8gY2hhbmNlczogW1tTdHJpbmc6IEFueV1dPykgewogICAgICAgIHZhciBsaXN0ID0gY2hhbmNlcwogICAgICAgIGlmIGxpc3QgPT0gbmlsIHsKICAgICAgICAgICAgbGV0IHIgPSBwb3N0KCIvbWFyazMxL3Rhc2tBd2FyZENoYW5jZSIsIFs6XSwgd3JpdGU6IGZhbHNlKQogICAgICAgICAgICBsaXN0ID0gclsiZGF0YSJdIGFzPyBbW1N0cmluZzogQW55XV0KICAgICAgICB9CiAgICAgICAgZm9yIGl0ZW0gaW4gbGlzdCA/PyBbXSB7CiAgICAgICAgICAgIGd1YXJkICFhY3RpdmUoKSBlbHNlIHsgcmV0dXJuIH0KICAgICAgICAgICAgbGV0IHBpZCA9IFN0cmluZyhkZXNjcmliaW5nOiBpdGVtWyJpZCJdID8/ICIiKQogICAgICAgICAgICBpZiBwaWQuaXNFbXB0eSB8fCBwaWQgPT0gIjAiIHsgY29udGludWUgfQogICAgICAgICAgICBsZXQgciA9IHBvc3QoIi9tYXJrMzEvdGFza0F3YXJkL1wocGlkKSIsIFs6XSkKICAgICAgICAgICAgaWYgaXNPSyhyKSB7CiAgICAgICAgICAgICAgICBva0NvdW50ICs9IDEKICAgICAgICAgICAgICAgIGxvZygiICDnrb7liLDlpZblirHpooblj5bmiJDlip8gaWQ9XChwaWQpIikKICAgICAgICAgICAgfSBlbHNlIHsKICAgICAgICAgICAgICAgIGxvZygiICDnrb7liLDlpZblirHpooblj5blpLHotKUgaWQ9XChwaWQpIFwobXNnKHIpKSIpCiAgICAgICAgICAgIH0KICAgICAgICB9CiAgICB9CgogICAgLy8gTUFSSzogLSBBSeixhua0u+WKqOS7u+WKoQoKICAgIHByaXZhdGUgZnVuYyB0YXNrU3RhdGUoXyB0OiBbU3RyaW5nOiBBbnldKSAtPiBTdHJpbmcgewogICAgICAgIGxldCBhd2FyZCA9IGludFZhbCh0WyJhd2FyZFR5cGUiXSkKICAgICAgICBsZXQgc3RhdHVzID0gaW50VmFsKHRbInN0YXR1cyJdKQogICAgICAgIGxldCBzZWNvbmQgPSBpbnRWYWwodFsic2Vjb25kU3RhdHVzIl0pCiAgICAgICAgaWYgKGF3YXJkID09IDEgJiYgc3RhdHVzID09IDIpIHx8IChhd2FyZCA9PSAyICYmIHN0YXR1cyA9PSAyICYmIHNlY29uZCA9PSAxKSB8fCAoYXdhcmQgPT0gMyAmJiBzdGF0dXMgPT0gMikgewogICAgICAgICAgICByZXR1cm4gIkNPTVBMRVRFRCIKICAgICAgICB9CiAgICAgICAgaWYgKGF3YXJkID09IDEgJiYgc3RhdHVzID09IDApIHx8IChhd2FyZCA9PSAyICYmIHN0YXR1cyA9PSAwICYmIHNlY29uZCA9PSAwKSB8fCAoYXdhcmQgPT0gMyAmJiBzdGF0dXMgPT0gMCkgewogICAgICAgICAgICByZXR1cm4gIk5PVF9TVEFSVCIKICAgICAgICB9CiAgICAgICAgaWYgYXdhcmQgPT0gMiAmJiBzZWNvbmQgPT0gMCAmJiBzdGF0dXMgPT0gMiB7IHJldHVybiAiU0VDT05EX0dJRlQiIH0KICAgICAgICByZXR1cm4gIk1JRERMRSIKICAgIH0KCiAgICBwcml2YXRlIGZ1bmMgdGFza1NpZ24oXyB0aWQ6IFN0cmluZykgLT4gKFN0cmluZywgU3RyaW5nKSB7CiAgICAgICAgbGV0IHJuZCA9IFNlbGYuc2lnblNhbHQgKyBTdHJpbmcoSW50KERhdGUoKS50aW1lSW50ZXJ2YWxTaW5jZTE5NzAgKiAxMDAwKSkKICAgICAgICByZXR1cm4gKG1kNUhleCgiXCh0aWQpfFwocm5kKSIpLCBybmQpCiAgICB9CgogICAgcHJpdmF0ZSBmdW5jIGNsYWltVGFzayhfIHQ6IFtTdHJpbmc6IEFueV0pIC0+IEJvb2wgewogICAgICAgIGxldCB0aWQgPSBTdHJpbmcoZGVzY3JpYmluZzogdFsidGFza0lkIl0gPz8gIiIpCiAgICAgICAgbGV0IG5hbWUgPSBTdHJpbmcoZGVzY3JpYmluZzogdFsidGFza05hbWUiXSA/PyAiIikKICAgICAgICBpZiBuYW1lLmNvbnRhaW5zKCLpgoDlpb3lj4siKSB8fCBuYW1lLmNvbnRhaW5zKCLliIbkuqsiKSB7CiAgICAgICAgICAgIHNraXBDb3VudCArPSAxCiAgICAgICAgICAgIHJldHVybiBmYWxzZQogICAgICAgIH0KICAgICAgICBsZXQgcGF0aCA9IHRhc2tTdGF0ZSh0KSA9PSAiU0VDT05EX0dJRlQiID8gIi90YXNrL2dldFRhc2tTZWNvbmRBd2FyZCIgOiAiL3Rhc2svZ2V0VGFza0F3YXJkIgogICAgICAgIGxldCByID0gcG9zdChwYXRoLCBbInRhc2tJZCI6IHRpZF0pCiAgICAgICAgaWYgaXNPSyhyKSB7CiAgICAgICAgICAgIG9rQ291bnQgKz0gMQogICAgICAgICAgICBsb2coIiAgICDpooblj5bmiJDlip8gXCh0aWQpIFwobmFtZSkiKQogICAgICAgICAgICByZXR1cm4gdHJ1ZQogICAgICAgIH0KICAgICAgICBsZXQgbSA9IG1zZyhyKQogICAgICAgIGlmIG0uY29udGFpbnMoIuW3sumihiIpIHx8IG0uY29udGFpbnMoIuW3suWPkeaUviIpIHsKICAgICAgICAgICAgc2tpcENvdW50ICs9IDEKICAgICAgICAgICAgcmV0dXJuIGZhbHNlCiAgICAgICAgfQogICAgICAgIGZhaWxDb3VudCArPSAxCiAgICAgICAgbG9nKCIgICAg6aKG5Y+W5aSx6LSlIFwodGlkKSBcKG0pIikKICAgICAgICByZXR1cm4gZmFsc2UKICAgIH0KCiAgICBwcml2YXRlIGZ1bmMgb3BlbkZpbmlzaChfIHQ6IFtTdHJpbmc6IEFueV0pIC0+IEJvb2wgewogICAgICAgIGxldCBqdW1wID0gdFsianVtcFVybCJdIGFzPyBTdHJpbmcgPz8gIiIKICAgICAgICBndWFyZCBsZXQgciA9IGp1bXAucmFuZ2Uob2Y6ICJ0YXNrVG9rZW49IikgZWxzZSB7IHJldHVybiBmYWxzZSB9CiAgICAgICAgbGV0IHRva2VuID0gU3RyaW5nKGp1bXBbci51cHBlckJvdW5kLi4uXSkuY29tcG9uZW50cyhzZXBhcmF0ZWRCeTogIiYiKS5maXJzdCA/PyAiIgogICAgICAgIGd1YXJkICF0b2tlbi5pc0VtcHR5IGVsc2UgeyByZXR1cm4gZmFsc2UgfQogICAgICAgIGxldCBpbmZvID0gcG9zdCgiL2hsd3l4aGRodWIvYXBpL29wZW4vX3B1Yi90YXNrL2dldE9uZVRhc2tJbmZvIiwKICAgICAgICAgICAgICAgICAgICAgICAgWyJqdFRva2VuIjogdG9rZW5dLCB3cml0ZTogZmFsc2UsIHJlZmVyZXI6IFNlbGYub3BlbkVudHJ5KQogICAgICAgIGd1YXJkIGlzT0soaW5mbyksIGxldCBjdCA9IGRhdGEoaW5mbylbImNUb2tlbiJdIGFzPyBTdHJpbmcsICFjdC5pc0VtcHR5IGVsc2UgeyByZXR1cm4gZmFsc2UgfQogICAgICAgIGxldCBmaW4gPSBwb3N0KCIvaGx3eXhoZGh1Yi9hcGkvb3Blbi9fcHViL3Rhc2svb3BlbkZpbmlzaCIsCiAgICAgICAgICAgICAgICAgICAgICAgWyJjVG9rZW4iOiBjdF0sIHJlZmVyZXI6IFNlbGYub3BlbkVudHJ5KQogICAgICAgIHJldHVybiBpc09LKGZpbikKICAgIH0KCiAgICBwcml2YXRlIGZ1bmMgY29tcGxldGVUYXNrKF8gdDogW1N0cmluZzogQW55XSkgLT4gQm9vbCB7CiAgICAgICAgbGV0IHRpZCA9IFN0cmluZyhkZXNjcmliaW5nOiB0WyJ0YXNrSWQiXSA/PyAiIikKICAgICAgICBndWFyZCAhdGlkLmlzRW1wdHkgZWxzZSB7IHJldHVybiBmYWxzZSB9CiAgICAgICAgbGV0IGp1bXAgPSB0WyJqdW1wVXJsIl0gYXM/IFN0cmluZyA/PyAiIgogICAgICAgIGxldCAoc2lnbiwgcm5kKSA9IHRhc2tTaWduKHRpZCkKICAgICAgICBsZXQgcGF5bG9hZDogW1N0cmluZzogQW55XSA9IFsKICAgICAgICAgICAgInRhc2tJZCI6IHRpZCwKICAgICAgICAgICAgInRhc2tUeXBlIjogdFsidGFza0NhdGVnb3J5Il0gPz8gdFsidGFza1R5cGUiXSA/PyAiIiwKICAgICAgICAgICAgInNpZ24iOiBzaWduLAogICAgICAgICAgICAicmFuZG9tIjogcm5kCiAgICAgICAgXQogICAgICAgIHZhciByID0gcG9zdCgiL3Rhc2svZmluaXNoVGFzayIsIHBheWxvYWQpCiAgICAgICAgaWYgIWlzT0socikgJiYgbXNnKHIpLmNvbnRhaW5zKCLmnKrovr7liLAiKSAmJiAhanVtcC5pc0VtcHR5IHsKICAgICAgICAgICAgciA9IHBvc3QoIi90YXNrL2ZpbmlzaFRhc2siLCBwYXlsb2FkLCByZWZlcmVyOiBqdW1wKQogICAgICAgIH0KICAgICAgICBpZiBpc09LKHIpIHsKICAgICAgICAgICAgb2tDb3VudCArPSAxCiAgICAgICAgICAgIHJldHVybiB0cnVlCiAgICAgICAgfQogICAgICAgIGxldCBtID0gbXNnKHIpCiAgICAgICAgaWYgKG0uY29udGFpbnMoIueJueauiuWkhOeQhiIpIHx8IG0uY29udGFpbnMoIm9wZW5GaW5pc2giKSkgJiYgb3BlbkZpbmlzaCh0KSB7CiAgICAgICAgICAgIG9rQ291bnQgKz0gMQogICAgICAgICAgICByZXR1cm4gdHJ1ZQogICAgICAgIH0KICAgICAgICBpZiBbIueJueauiuWkhOeQhiIsICLlhazkvJflj7ciLCAi5YWz5rOoIiwgIuecn+acuiIsICJBUFDlhoUiXS5jb250YWlucyh3aGVyZTogeyBtLmNvbnRhaW5zKCQwKSB9KSB7CiAgICAgICAgICAgIHNraXBDb3VudCArPSAxCiAgICAgICAgICAgIHJldHVybiBmYWxzZQogICAgICAgIH0KICAgICAgICBmYWlsQ291bnQgKz0gMQogICAgICAgIGxvZygiICAgIOWujOaIkOS7u+WKoSBcKHRpZCkg5aSx6LSl77yaXChtKSIpCiAgICAgICAgcmV0dXJuIGZhbHNlCiAgICB9CgogICAgZnVuYyB0YXNrcyhhdHRlbXB0OiBCb29sLCBtYXg6IEludCA9IDIwKSB7CiAgICAgICAgbG9nKCI9PSDpmLbmrrUyIOa0u+WKqOS7u+WKoSA9PSIpCiAgICAgICAgbGV0IHIgPSBwb3N0KCIvdGFzay90YXNrTGlzdCIsIFsiY2xpZW50IjogImFwcCIsICJjbGllbnRWZXJzaW9uIjogIjEyLjUuNiIsCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAibWFya2V0TmFtZSI6ICIiLCAicGFnZU5vIjogMSwgInBhZ2VTaXplIjogMTAwXSwgd3JpdGU6IGZhbHNlKQogICAgICAgIGd1YXJkIGlzT0socikgZWxzZSB7CiAgICAgICAgICAgIGZhaWxDb3VudCArPSAxCiAgICAgICAgICAgIGxvZygiICDku7vliqHliJfooajlpLHotKXvvJpcKG1zZyhyKSkiKQogICAgICAgICAgICByZXR1cm4KICAgICAgICB9CiAgICAgICAgbGV0IHRkID0gZGF0YShyKQogICAgICAgIGxldCBsaXN0ID0gdGRbInRhc2tzIl0gYXM/IFtbU3RyaW5nOiBBbnldXSA/PyB0ZFsidGFza0xpc3RzIl0gYXM/IFtbU3RyaW5nOiBBbnldXSA/PyBbXQogICAgICAgIGxldCBjbGFpbWFibGUgPSBsaXN0LmZpbHRlciB7IFsiTUlERExFIiwgIlNFQ09ORF9HSUZUIl0uY29udGFpbnModGFza1N0YXRlKCQwKSkgfQogICAgICAgIGxldCBwZW5kaW5nID0gbGlzdC5maWx0ZXIgeyB0YXNrU3RhdGUoJDApID09ICJOT1RfU1RBUlQiIH0KICAgICAgICBsb2coIiAg5Lu75YqhIFwobGlzdC5jb3VudCkg5LiqIMK3IEFJ6LGGIFwoU3RyaW5nKGRlc2NyaWJpbmc6IHRkWyJjdXJyZW50RmVlIl0gPz8gIi0tIikp77yb5Y+v6aKGIFwoY2xhaW1hYmxlLmNvdW50Ke+8jOacquWujOaIkCBcKHBlbmRpbmcuY291bnQpIikKICAgICAgICBmb3IgdCBpbiBjbGFpbWFibGUgewogICAgICAgICAgICBndWFyZCBhY3RpdmUoKSBlbHNlIHsgcmV0dXJuIH0KICAgICAgICAgICAgXyA9IGNsYWltVGFzayh0KQogICAgICAgIH0KICAgICAgICBndWFyZCBhdHRlbXB0IGVsc2UgewogICAgICAgICAgICBsb2coIiAg6Ieq5Yqo5a6M5oiQ5Lu75Yqh5pyq5byA5ZCv77yI5Y+q6K+777yJIikKICAgICAgICAgICAgcmV0dXJuCiAgICAgICAgfQogICAgICAgIGxldCBjYW5kaWRhdGVzID0gcGVuZGluZy5maWx0ZXIgewogICAgICAgICAgICBbIjIiLCAiMyIsICI4IiwgIjEwIl0uY29udGFpbnMoU3RyaW5nKGRlc2NyaWJpbmc6ICQwWyJ0YXNrQ2F0ZWdvcnkiXSA/PyAiIikpCiAgICAgICAgICAgICAgICAmJiBTdHJpbmcoZGVzY3JpYmluZzogJDBbImp1bXBVcmxUeXBlIl0gPz8gIjEiKSA9PSAiMSIKICAgICAgICB9CiAgICAgICAgbGV0IHBpY2tlZCA9IEFycmF5KGNhbmRpZGF0ZXMucHJlZml4KG1heCkpCiAgICAgICAgZ3VhcmQgIXBpY2tlZC5pc0VtcHR5IGVsc2UgewogICAgICAgICAgICBsb2coIiAg5rKh5pyJ5Y+v6Ieq5Yqo5a6M5oiQ55qEIEFwcCDlhoXku7vliqEiKQogICAgICAgICAgICByZXR1cm4KICAgICAgICB9CiAgICAgICAgbG9nKCIgIOWwneivleiHquWKqOWujOaIkCBcKHBpY2tlZC5jb3VudCkg5LiqIEFwcCDlhoXku7vliqEiKQogICAgICAgIHZhciBjb21wbGV0ZWQ6IFtTdHJpbmddID0gW10KICAgICAgICBmb3IgdCBpbiBwaWNrZWQgewogICAgICAgICAgICBndWFyZCBhY3RpdmUoKSBlbHNlIHsgcmV0dXJuIH0KICAgICAgICAgICAgbGV0IHRpZCA9IFN0cmluZyhkZXNjcmliaW5nOiB0WyJ0YXNrSWQiXSA/PyAiIikKICAgICAgICAgICAgaWYgY29tcGxldGVUYXNrKHQpIHsKICAgICAgICAgICAgICAgIGNvbXBsZXRlZC5hcHBlbmQodGlkKQogICAgICAgICAgICAgICAgbG9nKCIgICAg5bey5a6M5oiQIFwodGlkKSBcKFN0cmluZyhkZXNjcmliaW5nOiB0WyJ0YXNrTmFtZSJdID8/ICIiKSkiKQogICAgICAgICAgICB9IGVsc2UgewogICAgICAgICAgICAgICAgbG9nKCIgICAg5pyq6IO96Ieq5Yqo5a6M5oiQIFwodGlkKSIpCiAgICAgICAgICAgIH0KICAgICAgICB9CiAgICAgICAgZ3VhcmQgIWNvbXBsZXRlZC5pc0VtcHR5IGVsc2UgeyByZXR1cm4gfQogICAgICAgIGxldCByMiA9IHBvc3QoIi90YXNrL3Rhc2tMaXN0IiwgWyJjbGllbnQiOiAiYXBwIiwgImNsaWVudFZlcnNpb24iOiAiMTIuNS42IiwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAibWFya2V0TmFtZSI6ICIiLCAicGFnZU5vIjogMSwgInBhZ2VTaXplIjogMTAwXSwgd3JpdGU6IGZhbHNlKQogICAgICAgIGd1YXJkIGlzT0socjIpIGVsc2UgeyByZXR1cm4gfQogICAgICAgIGxldCB0ZDIgPSBkYXRhKHIyKQogICAgICAgIGxldCBmcmVzaCA9IHRkMlsidGFza3MiXSBhcz8gW1tTdHJpbmc6IEFueV1dID8/IHRkMlsidGFza0xpc3RzIl0gYXM/IFtbU3RyaW5nOiBBbnldXSA/PyBbXQogICAgICAgIGZvciB0IGluIGZyZXNoIHsKICAgICAgICAgICAgZ3VhcmQgYWN0aXZlKCkgZWxzZSB7IHJldHVybiB9CiAgICAgICAgICAgIGxldCB0aWQgPSBTdHJpbmcoZGVzY3JpYmluZzogdFsidGFza0lkIl0gPz8gIiIpCiAgICAgICAgICAgIGlmIGNvbXBsZXRlZC5jb250YWlucyh0aWQpICYmIFsiTUlERExFIiwgIlNFQ09ORF9HSUZUIl0uY29udGFpbnModGFza1N0YXRlKHQpKSB7CiAgICAgICAgICAgICAgICBfID0gY2xhaW1UYXNrKHQpCiAgICAgICAgICAgIH0KICAgICAgICB9CiAgICB9CgogICAgLy8gTUFSSzogLSDmgLvlhaXlj6MKCiAgICBmdW5jIHJ1bihpZHM6IFtTdHJpbmddLCBkcnlSdW46IEJvb2wpIHsKICAgICAgICBzdG9wcGVkID0gZmFsc2UKICAgICAgICBkcnkgPSBkcnlSdW4KICAgICAgICBsb2coIj09IFwoZHJ5UnVuID8gIuWPquivu+ajgOafpSIgOiAi55yf5a6e5omn6KGMIikgwrcgU3dpZnQg5Y6f55Sf5byV5pOOID09IikKICAgICAgICBsb2coIiAg5bey6YCJ5Lu75Yqh77yaXChpZHMuam9pbmVkKHNlcGFyYXRvcjogIiwgIikpIikKICAgICAgICBndWFyZCAhY29va2llLmlzRW1wdHkgZWxzZSB7CiAgICAgICAgICAgIGxvZygiICDmnKrmib7liLDnmbvlvZUgQ29va2ll77ya6K+35Yiw44CM5oiR55qE44CN5a+85YWlIEhBUiAvIGNvb2tpZS50eHQiKQogICAgICAgICAgICByZXR1cm4KICAgICAgICB9CiAgICAgICAgZ3VhcmQgdmFsaWRhdGUoKSBlbHNlIHsgcmV0dXJuIH0KICAgICAgICBmb3IgaWQgaW4gaWRzIHsKICAgICAgICAgICAgZ3VhcmQgYWN0aXZlKCkgZWxzZSB7IGxvZygiICBb5YGc5q2iXSDlt7LkuK3mraIiKTsgYnJlYWsgfQogICAgICAgICAgICBzd2l0Y2ggaWQgewogICAgICAgICAgICBjYXNlICJwcm9iZSI6IG92ZXJ2aWV3KCkKICAgICAgICAgICAgY2FzZSAic2lnbiI6IHNpZ24oKQogICAgICAgICAgICBjYXNlICJ0YXNrcyI6IHRhc2tzKGF0dGVtcHQ6ICFkcnlSdW4pCiAgICAgICAgICAgIGNhc2UgImtlZXBhbGl2ZSI6IGtlZXBhbGl2ZSgpCiAgICAgICAgICAgIGNhc2UgInNlZWQiOiBzZWVkUmVmcmVzaCgpCiAgICAgICAgICAgIGNhc2UgImdvbGQiOiBsb2coIiAgW0FJ6LGG5YWR5o2iXSDpnIDlnKjjgIzku7fmoLzlvIDlhbPjgI3mmL7lvI/lvIDlkK/vvIxpT1Mg54mI5LiN5omn6KGM5YWR5o2i5YaZ5pON5L2cIikKICAgICAgICAgICAgY2FzZSAid2VkIjogbG9nKCIgIFvlkajkuInlhYXlgLzml6VdIOa2ieWPiuecn+WunuWFheWAvO+8jGlPUyDniYjot7Pov4ciKQogICAgICAgICAgICBkZWZhdWx0OiBsb2coIiAg5pyq55+l5Lu75YqhIFwoaWQpIikKICAgICAgICAgICAgfQogICAgICAgIH0KICAgICAgICBsb2coIj09IOe7k+adnyDCtyDlhpnor7fmsYIgXCh3cml0ZXMpIHwg5oiQ5YqfIFwob2tDb3VudCkgfCDot7Pov4cgXChza2lwQ291bnQpIHwg5aSx6LSlIFwoZmFpbENvdW50KSB8IOe9kee7nCBcKG5ldENvdW50KSA9PSIpCiAgICB9Cn0K
+//
+//  AutoEngine.swift
+//  CmccSignApp iOS — 原生自动化引擎（Swift 版 v2.12）
+//
+//  Android 版的 CPython 引擎请求层是纯 HTTP + Cookie + 固定 Header（无签名），
+//  因此 iOS 用 Swift 直接复刻核心链路，不依赖 Python 运行时。
+//  覆盖：登录校验 / 每日签到 / AI豆任务领取与完成 / 保活 / 只读体检。
+//
+
+import Foundation
+
+class AutoEngine {
+    static let base = "https://wx.10086.cn"
+    static let api = base + "/qwhdhub/api/mark"
+    static let referer = base + "/qwhdhub/qwhdmark/1021122301"
+    static let openEntry = base + "/hlwyxhdhub/act-wedrecharge/index.html?pageId=1849008675699650560"
+    static let signSalt = "4xani51zw4aokw2tv73i206easvcntf2"
+    static let ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148/wkwebview leadeon/12.5.6/CMCCIT"
+
+    var onLog: ((String) -> Void)?
+    private var stopped = false
+    private var dry = false
+    private let cookie: String
+    private let userAgent: String
+    private var writes = 0
+    private var okCount = 0
+    private var failCount = 0
+    private var skipCount = 0
+    private var netCount = 0
+
+    init(cookie: String, ua: String?) {
+        self.cookie = cookie
+        self.userAgent = (ua?.isEmpty == false) ? ua! : Self.ua
+    }
+
+    func stop() { stopped = true }
+    private func log(_ s: String) { onLog?(s) }
+    private func active() -> Bool { !stopped }
+
+    // MARK: - HTTP 层（与 Android CookieKeeper.headers 一致）
+
+    private func headers(_ refererValue: String?) -> [String: String] {
+        return [
+            "User-Agent": userAgent,
+            "Referer": refererValue ?? Self.referer,
+            "Origin": Self.base,
+            "Content-Type": "application/json;charset=UTF-8",
+            "x-requested-with": "XMLHttpRequest",
+            "login-check": "1",
+            "Cookie": cookie,
+            "Accept": "application/json, text/plain, */*"
+        ]
+    }
+
+    private func raw(_ method: String, _ url: String,
+                     _ body: [String: Any]?, _ refererValue: String?) -> (Int, String) {
+        guard let u = URL(string: url) else { return (0, "bad url") }
+        var req = URLRequest(url: u)
+        req.httpMethod = method
+        req.timeoutInterval = 20
+        for (k, v) in headers(refererValue) { req.setValue(v, forHTTPHeaderField: k) }
+        if let b = body, let d = try? JSONSerialization.data(withJSONObject: b, options: []) {
+            req.httpBody = d
+        }
+        do {
+            let (data, resp) = try URLSession.shared.synchronousDataTask(with: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            return (code, String(data: data, encoding: .utf8) ?? "")
+        } catch {
+            return (0, error.localizedDescription)
+        }
+    }
+
+    @discardableResult
+    private func post(_ path: String, _ body: [String: Any] = [:],
+                      write: Bool = true, referer refererValue: String? = nil) -> [String: Any] {
+        if write && dry {
+            skipCount += 1
+            log("  [dry] POST \(path)")
+            return ["code": "DRY_RUN"]
+        }
+        let url = path.hasPrefix("http") ? path
+                : Self.api + (path.hasPrefix("/") ? path : "/" + path)
+        if write { writes += 1 }
+        let (code, text) = raw("POST", url, body, refererValue)
+        guard code == 200 else {
+            netCount += 1
+            log("  [fail] \(path) HTTP \(code) \(String(text.prefix(60)))")
+            return ["code": "NET_ERROR", "msg": "HTTP \(code)"]
+        }
+        guard let obj = parseJSON(text) else {
+            netCount += 1
+            log("  [fail] \(path) 非 JSON \(String(text.prefix(80)))")
+            return ["code": "PARSE_ERROR", "msg": String(text.prefix(80))]
+        }
+        return obj
+    }
+
+    private func parseJSON(_ s: String) -> [String: Any]? {
+        guard let d = s.data(using: .utf8) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
+    }
+
+    private func isOK(_ o: [String: Any]) -> Bool {
+        if let c = o["code"] as? String, c == "SUCCESS" { return true }
+        if let s = o["success"] as? Bool, s { return true }
+        return false
+    }
+
+    private func msg(_ o: [String: Any]) -> String {
+        if let m = o["msg"] as? String, !m.isEmpty { return m }
+        if let c = o["code"] as? String { return c }
+        if let s = o["status"] as? String { return s }
+        return ""
+    }
+
+    private func data(_ o: [String: Any]) -> [String: Any] {
+        return o["data"] as? [String: Any] ?? [:]
+    }
+
+    private func intVal(_ v: Any?) -> Int {
+        if let n = v as? NSNumber { return n.intValue }
+        if let s = v as? String { return Int(s) ?? 0 }
+        return 0
+    }
+
+    private func todayString() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyyMMdd"
+        f.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
+        return f.string(from: Date())
+    }
+
+    // MARK: - 登录 / 概览
+
+    func validate() -> Bool {
+        let r = post("/user/info", ["appVersion": "12.5.6", "miniVersion": ""], write: false)
+        if isOK(r) {
+            let name = data(r)["nickName"] as? String ?? ""
+            log("  登录有效" + (name.isEmpty ? "" : " · \(name)"))
+            return true
+        }
+        log("  登录态失效：\(msg(r))")
+        return false
+    }
+
+    func relogin() {
+        log("== 刷新登录态 ==")
+        if validate() { log("  当前 Cookie 有效，无需重登"); return }
+        log("  iOS 未随包导入 state.json 长期凭证，无法自动 SSO 换票")
+        log("  处理：到「我的」→ 导入 HAR / cookie.txt 更新登录态")
+    }
+
+    func overview() {
+        log("== 只读体检 · Swift 原生引擎 ==")
+        guard !cookie.isEmpty else { log("  未找到登录 Cookie：请到「我的」导入 HAR"); return }
+        guard validate() else { return }
+        let st = post("/mark31/markstatus", [:], write: false)
+        let cal = data(st)["markstatus"] as? [[String: Any]] ?? []
+        let signed = cal.filter { ["1", "2"].contains(String(describing: $0["status"] ?? "")) }.count
+        log("  本月已签到 \(signed) 天")
+        let t = post("/task/taskList", ["client": "app", "clientVersion": "12.5.6",
+                                        "marketName": "", "pageNo": 1, "pageSize": 100], write: false)
+        if isOK(t) {
+            let td = data(t)
+            let list = td["tasks"] as? [[String: Any]] ?? td["taskLists"] as? [[String: Any]] ?? []
+            log("  活动任务 \(list.count) 个 · 当前 AI豆 \(String(describing: td["currentFee"] ?? "--"))")
+        } else {
+            log("  任务列表读取失败：\(msg(t))")
+        }
+        log("== 体检完成 ==")
+    }
+
+    func keepalive() {
+        log("== 票据保活 ==")
+        guard !cookie.isEmpty else { log("  未找到登录 Cookie：请到「我的」导入 HAR"); return }
+        if !validate() { log("  保活失败：登录态失效，请重新导入 HAR"); return }
+        let r = post("/mark31/markstatus", [:], write: false)
+        if isOK(r) || r["code"] == nil { log("  保活完成，票据已续期") }
+        else { log("  保活响应：\(msg(r))") }
+    }
+
+    func seedRefresh() {
+        log("== 种子票保鲜 ==")
+        log("  AI豆苗需 coc3_ticket（抓包 dev.coc.10086.cn 整段 Cookie）")
+        log("  当前 iOS 包未接入该字段，请到「我的」保险库手动校对；一键查与签到不受影响")
+    }
+
+    // MARK: - 每日签到
+
+    func sign() {
+        log("== 阶段1 每日签到 ==")
+        let st = post("/mark31/markstatus", [:], write: false)
+        let cal = data(st)["markstatus"] as? [[String: Any]] ?? []
+        let today = todayString()
+        var current = ""
+        for x in cal where String(describing: x["date"] ?? "") == today {
+            current = String(describing: x["status"] ?? "")
+        }
+        if current == "1" || current == "2" {
+            skipCount += 1
+            log("  今日已签到（状态 \(current)）")
+            claimChance(nil)
+            return
+        }
+        let r = post("/mark31/domark", ["date": today])
+        if isOK(r) {
+            okCount += 1
+            log("  签到成功")
+            claimChance(data(r)["taskAwardChance"] as? [[String: Any]])
+        } else if msg(r).contains("已签到") || String(describing: r["status"] ?? "") == "HAVE_MARKED" {
+            skipCount += 1
+            log("  今日已签到（服务端确认）")
+        } else {
+            failCount += 1
+            log("  签到失败：\(msg(r))")
+        }
+    }
+
+    private func claimChance(_ chances: [[String: Any]]?) {
+        var list = chances
+        if list == nil {
+            let r = post("/mark31/taskAwardChance", [:], write: false)
+            list = r["data"] as? [[String: Any]]
+        }
+        for item in list ?? [] {
+            guard !active() else { return }
+            let pid = String(describing: item["id"] ?? "")
+            if pid.isEmpty || pid == "0" { continue }
+            let r = post("/mark31/taskAward/\(pid)", [:])
+            if isOK(r) {
+                okCount += 1
+                log("  签到奖励领取成功 id=\(pid)")
+            } else {
+                log("  签到奖励领取失败 id=\(pid) \(msg(r))")
+            }
+        }
+    }
+
+    // MARK: - AI豆活动任务
+
+    private func taskState(_ t: [String: Any]) -> String {
+        let award = intVal(t["awardType"])
+        let status = intVal(t["status"])
+        let second = intVal(t["secondStatus"])
+        if (award == 1 && status == 2) || (award == 2 && status == 2 && second == 1) || (award == 3 && status == 2) {
+            return "COMPLETED"
+        }
+        if (award == 1 && status == 0) || (award == 2 && status == 0 && second == 0) || (award == 3 && status == 0) {
+            return "NOT_START"
+        }
+        if award == 2 && second == 0 && status == 2 { return "SECOND_GIFT" }
+        return "MIDDLE"
+    }
+
+    private func taskSign(_ tid: String) -> (String, String) {
+        let rnd = Self.signSalt + String(Int(Date().timeIntervalSince1970 * 1000))
+        return (md5Hex("\(tid)|\(rnd)"), rnd)
+    }
+
+    private func claimTask(_ t: [String: Any]) -> Bool {
+        let tid = String(describing: t["taskId"] ?? "")
+        let name = String(describing: t["taskName"] ?? "")
+        if name.contains("邀好友") || name.contains("分享") {
+            skipCount += 1
+            return false
+        }
+        let path = taskState(t) == "SECOND_GIFT" ? "/task/getTaskSecondAward" : "/task/getTaskAward"
+        let r = post(path, ["taskId": tid])
+        if isOK(r) {
+            okCount += 1
+            log("    领取成功 \(tid) \(name)")
+            return true
+        }
+        let m = msg(r)
+        if m.contains("已领") || m.contains("已发放") {
+            skipCount += 1
+            return false
+        }
+        failCount += 1
+        log("    领取失败 \(tid) \(m)")
+        return false
+    }
+
+    private func openFinish(_ t: [String: Any]) -> Bool {
+        let jump = t["jumpUrl"] as? String ?? ""
+        guard let r = jump.range(of: "taskToken=") else { return false }
+        let token = String(jump[r.upperBound...]).components(separatedBy: "&").first ?? ""
+        guard !token.isEmpty else { return false }
+        let info = post("/hlwyxhdhub/api/open/_pub/task/getOneTaskInfo",
+                        ["jtToken": token], write: false, referer: Self.openEntry)
+        guard isOK(info), let ct = data(info)["cToken"] as? String, !ct.isEmpty else { return false }
+        let fin = post("/hlwyxhdhub/api/open/_pub/task/openFinish",
+                       ["cToken": ct], referer: Self.openEntry)
+        return isOK(fin)
+    }
+
+    private func completeTask(_ t: [String: Any]) -> Bool {
+        let tid = String(describing: t["taskId"] ?? "")
+        guard !tid.isEmpty else { return false }
+        let jump = t["jumpUrl"] as? String ?? ""
+        let (sign, rnd) = taskSign(tid)
+        let payload: [String: Any] = [
+            "taskId": tid,
+            "taskType": t["taskCategory"] ?? t["taskType"] ?? "",
+            "sign": sign,
+            "random": rnd
+        ]
+        var r = post("/task/finishTask", payload)
+        if !isOK(r) && msg(r).contains("未达到") && !jump.isEmpty {
+            r = post("/task/finishTask", payload, referer: jump)
+        }
+        if isOK(r) {
+            okCount += 1
+            return true
+        }
+        let m = msg(r)
+        if (m.contains("特殊处理") || m.contains("openFinish")) && openFinish(t) {
+            okCount += 1
+            return true
+        }
+        if ["特殊处理", "公众号", "关注", "真机", "APP内"].contains(where: { m.contains($0) }) {
+            skipCount += 1
+            return false
+        }
+        failCount += 1
+        log("    完成任务 \(tid) 失败：\(m)")
+        return false
+    }
+
+    func tasks(attempt: Bool, max: Int = 20) {
+        log("== 阶段2 活动任务 ==")
+        let r = post("/task/taskList", ["client": "app", "clientVersion": "12.5.6",
+                                        "marketName": "", "pageNo": 1, "pageSize": 100], write: false)
+        guard isOK(r) else {
+            failCount += 1
+            log("  任务列表失败：\(msg(r))")
+            return
+        }
+        let td = data(r)
+        let list = td["tasks"] as? [[String: Any]] ?? td["taskLists"] as? [[String: Any]] ?? []
+        let claimable = list.filter { ["MIDDLE", "SECOND_GIFT"].contains(taskState($0)) }
+        let pending = list.filter { taskState($0) == "NOT_START" }
+        log("  任务 \(list.count) 个 · AI豆 \(String(describing: td["currentFee"] ?? "--"))；可领 \(claimable.count)，未完成 \(pending.count)")
+        for t in claimable {
+            guard active() else { return }
+            _ = claimTask(t)
+        }
+        guard attempt else {
+            log("  自动完成任务未开启（只读）")
+            return
+        }
+        let candidates = pending.filter {
+            ["2", "3", "8", "10"].contains(String(describing: $0["taskCategory"] ?? ""))
+                && String(describing: $0["jumpUrlType"] ?? "1") == "1"
+        }
+        let picked = Array(candidates.prefix(max))
+        guard !picked.isEmpty else {
+            log("  没有可自动完成的 App 内任务")
+            return
+        }
+        log("  尝试自动完成 \(picked.count) 个 App 内任务")
+        var completed: [String] = []
+        for t in picked {
+            guard active() else { return }
+            let tid = String(describing: t["taskId"] ?? "")
+            if completeTask(t) {
+                completed.append(tid)
+                log("    已完成 \(tid) \(String(describing: t["taskName"] ?? ""))")
+            } else {
+                log("    未能自动完成 \(tid)")
+            }
+        }
+        guard !completed.isEmpty else { return }
+        let r2 = post("/task/taskList", ["client": "app", "clientVersion": "12.5.6",
+                                         "marketName": "", "pageNo": 1, "pageSize": 100], write: false)
+        guard isOK(r2) else { return }
+        let td2 = data(r2)
+        let fresh = td2["tasks"] as? [[String: Any]] ?? td2["taskLists"] as? [[String: Any]] ?? []
+        for t in fresh {
+            guard active() else { return }
+            let tid = String(describing: t["taskId"] ?? "")
+            if completed.contains(tid) && ["MIDDLE", "SECOND_GIFT"].contains(taskState(t)) {
+                _ = claimTask(t)
+            }
+        }
+    }
+
+    // MARK: - 总入口
+
+    func run(ids: [String], dryRun: Bool) {
+        stopped = false
+        dry = dryRun
+        log("== \(dryRun ? "只读检查" : "真实执行") · Swift 原生引擎 ==")
+        log("  已选任务：\(ids.joined(separator: ", "))")
+        guard !cookie.isEmpty else {
+            log("  未找到登录 Cookie：请到「我的」导入 HAR / cookie.txt")
+            return
+        }
+        guard validate() else { return }
+        for id in ids {
+            guard active() else { log("  [停止] 已中止"); break }
+            switch id {
+            case "probe": overview()
+            case "sign": sign()
+            case "tasks": tasks(attempt: !dryRun)
+            case "keepalive": keepalive()
+            case "seed": seedRefresh()
+            case "gold": log("  [AI豆兑换] 需在「价格开关」显式开启，iOS 版不执行兑换写操作")
+            case "wed": log("  [周三充值日] 涉及真实充值，iOS 版跳过")
+            default: log("  未知任务 \(id)")
+            }
+        }
+        log("== 结束 · 写请求 \(writes) | 成功 \(okCount) | 跳过 \(skipCount) | 失败 \(failCount) | 网络 \(netCount) ==")
+    }
+}
