@@ -49,6 +49,10 @@ class OnekeyService {
     private var okConf: [String: Any]?
     private var tpl: [String: Any]?
     private var fromImport = false
+    /* v2.13：自动化引擎走 wx.10086.cn 登录态，与一键查(clientaccess) cookie 是两套域名，
+       必须分开存。wxCookie 只从 HAR 里 wx.10086.cn 的 /qwhdhub/api/mark/* 请求提取。 */
+    private var wxCookie = ""
+    private var wxUA = ""
 
     /// 用户导入的凭证落盘位置（App 沙盒 Documents，不上传）
     static var importURL: URL {
@@ -73,6 +77,8 @@ class OnekeyService {
         let conf = j["onekey"] as? [String: Any] ?? j
         okConf = conf
         tpl = conf["template"] as? [String: Any]
+        wxCookie = conf["wxCookie"] as? String ?? ""
+        wxUA = conf["wxUA"] as? String ?? ""
         // 只有有效模板才算就绪（脱敏模板 xk 为空 → 视为未配置）
         fromImport = useImported && hasTemplate()
     }
@@ -95,7 +101,10 @@ class OnekeyService {
         return hasTemplate()
     }
 
-    /// 从 HAR 解出一键查密文请求里的 template + cookie 并落盘
+    /// 从 HAR 双域提取：
+    ///  ① clientaccess.10086.cn 密文请求 → 解出一键查 template（签名用）
+    ///  ② wx.10086.cn /qwhdhub/api/mark/* 请求 → 提取自动化引擎登录 Cookie
+    /// 两套凭证域名不同，缺一不影响另一套落盘。
     func importHAR(_ text: String) -> (ok: Bool, summary: String) {
         var entries: [[String: Any]] = []
         if let d = text.data(using: .utf8),
@@ -104,8 +113,9 @@ class OnekeyService {
             entries = (log["entries"] as? [[String: Any]]) ?? (doc["entries"] as? [[String: Any]]) ?? []
         }
         guard !entries.isEmpty else { return (false, "未识别到 HAR 请求条目（请导入 SSL 解密后的 HAR）") }
+
         let paths = [Self.pFee, Self.pQry, Self.pScore]
-        /* v2.11：AES 常量是公开算法参数（Android 版亦硬编码），必须内建，
+        /* AES 常量是公开算法参数（Android 版亦硬编码），必须内建，
            不能依赖 seed.json —— 仓库脱敏版把 iv 清空，旧代码据此构造 AES 直接失败。 */
         let reqKey = "bAIgvwAuA4tbDr9d"
         let respKey = "GS7VelkJl5IT1uwQ"
@@ -113,6 +123,35 @@ class OnekeyService {
         let iv = "9791027341711819"
         let salt = "Leadeon/SecurityOrganization"
         guard let aes = try? AES128CBC(key: reqKey, iv: iv) else { return (false, "密钥格式异常") }
+
+        // ② 先扫 wx.10086.cn 登录 Cookie（自动化引擎用）
+        var foundWxCookie = ""
+        var foundWxUA = ""
+        for e in entries {
+            let req = e["request"] as? [String: Any] ?? [:]
+            let url = req["url"] as? String ?? ""
+            guard url.contains("wx.10086.cn"), url.contains("/qwhdhub/api/mark/") else { continue }
+            guard let hs = req["headers"] as? [[String: Any]] else { continue }
+            for h in hs {
+                let n = (h["name"] as? String ?? "").lowercased()
+                let v = h["value"] as? String ?? ""
+                if n == "cookie" {
+                    let c = Self.cleanWxCookie(v)
+                    // 必须含三核心字段才算有效登录态
+                    if c.contains("qwhd_center_router") && c.contains("QWHD_SESSION_TOKEN") && c.contains("yx") {
+                        foundWxCookie = c
+                    }
+                } else if n == "user-agent" {
+                    foundWxUA = v
+                }
+            }
+            if !foundWxCookie.isEmpty { break }
+        }
+
+        // ① 再扫 clientaccess 密文 → template
+        var foundTpl: [String: Any]?
+        var onekeyCookie = ""
+        var onekeyUA = ""
         for e in entries {
             let req = e["request"] as? [String: Any] ?? [:]
             let url = req["url"] as? String ?? ""
@@ -120,44 +159,73 @@ class OnekeyService {
             guard let body = ((req["postData"] as? [String: Any])?["text"] as? String), !body.isEmpty,
                   let cipher = Data(base64Encoded: body) else { continue }
             guard let plain = try? aes.decrypt(cipher),
-                  let tpl = (try? JSONSerialization.jsonObject(with: plain)) as? [String: Any],
-                  !(tpl["xk"] as? String ?? "").isEmpty else { continue }
-            // 提取 cookie
-            var cookie = ""
+                  let t = (try? JSONSerialization.jsonObject(with: plain)) as? [String: Any],
+                  !(t["xk"] as? String ?? "").isEmpty else { continue }
+            foundTpl = t
             if let hs = req["headers"] as? [[String: Any]] {
-                for h in hs where (h["name"] as? String ?? "").lowercased() == "cookie" {
-                    cookie = h["value"] as? String ?? ""
+                for h in hs {
+                    let n = (h["name"] as? String ?? "").lowercased()
+                    let v = h["value"] as? String ?? ""
+                    if n == "cookie" { onekeyCookie = Self.cleanCookieStatic(v) }
+                    else if n == "user-agent" { onekeyUA = v }
                 }
             }
-            let clean = Self.cleanCookieStatic(cookie)
-            var ua = ""
-            if let hs = req["headers"] as? [[String: Any]] {
-                for h in hs where (h["name"] as? String ?? "").lowercased() == "user-agent" {
-                    ua = h["value"] as? String ?? ""
-                }
-            }
-            let conf: [String: Any] = [
-                "capturedAt": Self.nowString(),
-                "source": "HAR 导入（iOS 自动解出 template）",
-                "host": Self.host,
-                "cookie": clean,
-                "ua": ua.isEmpty ? "ChinaMobile/12.5.8 (iPhone; iOS 27.3; Scale/3.00)" : ua,
-                "xqen": "2",
-                "reqKey": reqKey,
-                "respKey": respKey,
-                "tokKey": tokKey,
-                "iv": iv,
-                "salt": salt,
-                "template": tpl
-            ]
-            guard let out = try? JSONSerialization.data(withJSONObject: conf, options: [.prettyPrinted]) else { break }
-            try? out.write(to: Self.importURL, options: .atomic)
-            loadSeed()
-            let tel = tpl["tel"] as? String ?? ""
-            let masked = tel.count >= 7 ? String(tel.prefix(3)) + "****" + String(tel.suffix(4)) : tel
-            return (true, "凭证已更新：\(masked) · Cookie \(clean.split(separator: ";").count) 段")
+            break
         }
-        return (false, "该 HAR 中未找到含 SSL 解密请求体的一键查密文请求")
+
+        // 完全没有可用凭证 → 报错
+        guard foundTpl != nil || !foundWxCookie.isEmpty else {
+            return (false, "该 HAR 未找到可用凭证：需含一键查密文请求或 wx.10086.cn 签到请求（请确认已 SSL 解密）")
+        }
+
+        // 合并已有落盘凭证（避免只导一半把另一套冲掉）
+        var conf: [String: Any] = [:]
+        if FileManager.default.fileExists(atPath: Self.importURL.path),
+           let old = try? Data(contentsOf: Self.importURL),
+           let oj = (try? JSONSerialization.jsonObject(with: old)) as? [String: Any] {
+            conf = oj
+        }
+        conf["capturedAt"] = Self.nowString()
+        conf["host"] = Self.host
+        conf["reqKey"] = reqKey
+        conf["respKey"] = respKey
+        conf["tokKey"] = tokKey
+        conf["iv"] = iv
+        conf["salt"] = salt
+        conf["xqen"] = "2"
+        if let t = foundTpl {
+            conf["template"] = t
+            conf["cookie"] = onekeyCookie
+            conf["ua"] = onekeyUA.isEmpty ? "ChinaMobile/12.5.8 (iPhone; iOS 27.3; Scale/3.00)" : onekeyUA
+            conf["source"] = "HAR 导入（一键查密文 + wx 登录态）"
+        }
+        if !foundWxCookie.isEmpty {
+            conf["wxCookie"] = foundWxCookie
+            conf["wxUA"] = foundWxUA.isEmpty ? AutoEngine.ua : foundWxUA
+        }
+        guard let out = try? JSONSerialization.data(withJSONObject: conf, options: [.prettyPrinted]) else {
+            return (false, "凭证写入失败")
+        }
+        try? out.write(to: Self.importURL, options: .atomic)
+        loadSeed()
+
+        var parts: [String] = []
+        if let t = foundTpl {
+            let tel = t["tel"] as? String ?? ""
+            let masked = tel.count >= 7 ? String(tel.prefix(3)) + "****" + String(tel.suffix(4)) : tel
+            parts.append("一键查 \(masked)")
+        }
+        parts.append(foundWxCookie.isEmpty ? "登录态缺失" : "登录态已就绪(\(foundWxCookie.split(separator: ";").count)段)")
+        return (true, parts.joined(separator: " · "))
+    }
+
+    /// 提取 wx.10086.cn 登录 Cookie：保留签到接口实际需要的字段
+    private static func cleanWxCookie(_ c: String) -> String {
+        let keep = ["qwhd_center_router", "QWHD_SESSION_TOKEN", "yx",
+                    "JSESSIONID", "UID", "jsessionid-cmcc", "grayscale", "ticketID"]
+        let parts = c.components(separatedBy: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { keep.contains($0.components(separatedBy: "=").first ?? "") }
+        return parts.joined(separator: "; ")
     }
 
     private static func cleanCookieStatic(_ c: String) -> String {
@@ -181,14 +249,25 @@ class OnekeyService {
 
     func capturedAt() -> String { okConf?["capturedAt"] as? String ?? "内置种子" }
 
-    /// 供原生自动化引擎使用的登录态（来自 HAR 导入或内置 seed）
-    func authCookie() -> String { okConf?["cookie"] as? String ?? "" }
-    func authUA() -> String? { okConf?["ua"] as? String }
+    /// 供原生自动化引擎使用的登录态：优先 wx.10086.cn 登录 Cookie，
+    /// 回退旧版一键查 cookie（历史包兼容，但域名不同通常无效）。
+    func authCookie() -> String {
+        if !wxCookie.isEmpty { return wxCookie }
+        return okConf?["cookie"] as? String ?? ""
+    }
+    func authUA() -> String? {
+        if !wxUA.isEmpty { return wxUA }
+        return okConf?["ua"] as? String
+    }
+    func hasWxLogin() -> Bool {
+        return wxCookie.contains("qwhd_center_router") && wxCookie.contains("QWHD_SESSION_TOKEN")
+    }
 
     func statusJSON() -> String {
         let d: [String: Any] = [
             "has": hasTemplate(), "capturedAt": capturedAt(),
-            "source": okConf?["source"] as? String ?? "", "fromImport": fromImport
+            "source": okConf?["source"] as? String ?? "", "fromImport": fromImport,
+            "wxLogin": hasWxLogin()
         ]
         return (try? JSONSerialization.data(withJSONObject: d, options: [])).flatMap {
             String(data: $0, encoding: .utf8)
