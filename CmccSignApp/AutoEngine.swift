@@ -155,8 +155,8 @@ class AutoEngine {
     func relogin() {
         log("== 刷新登录态 ==")
         if validate() { log("  当前 Cookie 有效，无需重登"); return }
-        log("  iOS 未随包导入 state.json 长期凭证，无法自动 SSO 换票")
-        log("  处理：到「我的」→ 导入 HAR / cookie.txt 更新登录态")
+        log("  请使用「我的 → 一键登录/续期」走 SSO 动态换票（免抓包）")
+        log("  若提示未装载长期凭证：导入一次含 SSO 登录请求的 HAR 即可")
     }
 
     func overview() {
