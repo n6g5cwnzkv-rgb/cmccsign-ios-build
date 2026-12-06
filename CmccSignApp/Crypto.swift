@@ -49,14 +49,17 @@ struct AES128CBC {
     func decrypt(_ cipher: Data) throws -> Data {
         let inBytes = [UInt8](cipher)
         guard inBytes.count % 16 == 0, !inBytes.isEmpty else { throw CryptoError.cryptoFailed }
-        var out = [UInt8](repeating: 0, count: inBytes.count)
+        let inCount = inBytes.count
+        var out = [UInt8](repeating: 0, count: inCount)
+        let outCount = out.count
         var outLen = 0
-        // 用 kCCOptionPKCS7Padding 让 CommonCrypto 自动去 PKCS7
+        // 用 kCCOptionPKCS7Padding 让 CommonCrypto 自动去 PKCS7；
+        // count 提前存常量，避免 withUnsafeMutableBytes 闭包内访问 out 触发 exclusivity 冲突
         let status = out.withUnsafeMutableBytes { outBuf in
             CCCrypt(CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES128),
                     CCOptions(kCCOptionPKCS7Padding), key, 16, iv,
-                    inBytes, inBytes.count,
-                    outBuf.baseAddress, out.count, &outLen)
+                    inBytes, inCount,
+                    outBuf.baseAddress, outCount, &outLen)
         }
         guard status == kCCSuccess else { throw CryptoError.cryptoFailed }
         return Data(out[0..<outLen])
