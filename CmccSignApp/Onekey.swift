@@ -50,7 +50,7 @@ class OnekeyService {
     private var tpl: [String: Any]?
     private var fromImport = false
     /* v2.13：自动化引擎走 wx.10086.cn 登录态，与一键查(clientaccess) cookie 是两套域名，
-       必须分开存。wxCookie 只从 HAR 里 wx.10086.cn 的 /qwhdhub/api/mark/* 请求提取。 */
+       必须分开存。wxCookie 只从 HAR 里 wx 签到接口(qwhdhub api mark)请求提取。 */
     private var wxCookie = ""
     private var wxUA = ""
 
