@@ -11,10 +11,18 @@ import WebKit
 class Bridge: NSObject, WKScriptMessageHandler {
     weak var vc: ViewController?
     let onekey = OnekeyService()
+    let sso = SSOService()
     private var running = false
     private var engine: AutoEngine?
 
-    init(vc: ViewController) { self.vc = vc }
+    init(vc: ViewController) {
+        self.vc = vc
+        // SSOService 读取当前 wxCookie 用
+        OnekeyAuth.currentCookieBlock = { [weak self] in self?.onekey.authCookie() ?? "" }
+        sso.onLog = { [weak self] line in
+            self?.emit("window.__onLog&&window.__onLog(" + JSONObject.quote(line) + ")")
+        }
+    }
 
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
@@ -74,13 +82,51 @@ class Bridge: NSObject, WKScriptMessageHandler {
         case "login":
             withEngine({ e in _ = e.validate() }, done: "__onLoginDone")
         case "relogin":
-            withEngine({ $0.relogin() }, done: "__onLoginDone")
+            ssoRefreshThen { [weak self] ok in
+                guard let self = self else { return }
+                if ok { self.emit("window.__onLog&&window.__onLog('[续期] 登录态已刷新，无需重新抓包')") }
+                else { self.withEngine({ $0.relogin() }, done: nil) }
+                self.emit("window.__onLoginDone&&window.__onLoginDone()")
+            }
         case "keepalive":
-            withEngine({ $0.keepalive() }, done: "__onLoginDone")
+            ssoRefreshThen { [weak self] ok in
+                guard let self = self else { return }
+                if ok { self.emit("window.__onLog&&window.__onLog('[保活] 票据已续期')") }
+                else { self.withEngine({ $0.keepalive() }, done: nil) }
+                self.emit("window.__onLoginDone&&window.__onLoginDone()")
+            }
         case "seedRefresh":
             withEngine({ $0.seedRefresh() }, done: "__onOverviewDone")
+        case "ssoHarImport":
+            // 从 HAR 提取长期凭证（独立于一键查/签到 cookie）
+            if let text = body["arg"] as? String {
+                let r = sso.extractFromHAR(text)
+                emit("window.__onLog&&window.__onLog(" + JSONObject.quote("[SSO] " + r.summary) + ")")
+                if r.ok { pushOnekeyStatus(); emit("window.__onImportDone&&window.__onImportDone()") }
+            }
+        case "ssoRefresh":
+            ssoRefreshThen { [weak self] ok in
+                self?.emit("window.__onLog&&window.__onLog('[续期] " + (ok ? "自动换票成功" : "自动换票失败，需重新导入 SSO HAR") + "')")
+                self?.emit("window.__onLoginDone&&window.__onLoginDone()")
+            }
         default:
             break
+        }
+    }
+
+    /// SSO 动态换票：成功后把新 cookie 写回 onekey 的 wxCookie
+    private func ssoRefreshThen(_ completion: @escaping (Bool) -> Void) {
+        guard sso.hasCredential() else { completion(false); return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { completion(false); return }
+            let r = self.sso.refresh()
+            if r.ok && !r.cookie.isEmpty {
+                DispatchQueue.main.async {
+                    self.onekey.setWxCookie(r.cookie)
+                    self.pushOnekeyStatus()
+                }
+            }
+            completion(r.ok)
         }
     }
 
@@ -113,6 +159,12 @@ class Bridge: NSObject, WKScriptMessageHandler {
         emit("window.__setIOSStatus&&window.__setIOSStatus('onekeyStatus'," + JSONObject.quote(s) + ")")
     }
 
+    /// 把 SSO 长期凭证状态推给 H5
+    func pushSSOStatus() {
+        let s = sso.statusJSON()
+        emit("window.__setIOSStatus&&window.__setIOSStatus('ssoStatus'," + JSONObject.quote(s) + ")")
+    }
+
     /// 处理 UIDocumentPicker 选中的文件：HAR / cookie.txt / onekey.json
     func handleImportedFile(text: String, name: String) {
         let lower = name.lowercased()
@@ -135,6 +187,13 @@ class Bridge: NSObject, WKScriptMessageHandler {
             emit("window.__onImportDone&&window.__onImportDone()")
         } else {
             emit("window.__onLog&&window.__onLog('[导入] " + JSONObject.quote(r.summary) + "')")
+        }
+        // v2.14：同一份 HAR 里若含 SSO 登录请求，顺带提取长期凭证（免反复抓包）
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let sr = self.sso.extractFromHAR(text)
+            self.emit("window.__onLog&&window.__onLog(" + JSONObject.quote("[SSO] " + sr.summary) + ")")
+            self.pushSSOStatus()
         }
     }
 
