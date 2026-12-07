@@ -1497,6 +1497,10 @@ function renderHome(){
   if (hasLive){
     note.style.display = "none";
     $("beanHint").textContent = d.onekeyAt ? "一键查直连" : "官方接口";
+  } else if (G.homeError){
+    note.style.display = "flex";
+    $("demoNoteText").textContent = "首页数据读取失败：" + G.homeError;
+    $("beanHint").textContent = "一键查失败";
   } else {
     note.style.display = "flex";
     $("demoNoteText").innerHTML = (G.boot && G.boot.configured)
@@ -2246,6 +2250,7 @@ window.__onLog = function(line){
     if (k){
       var q = JSON.parse(k[1]);
       if (q.ok && q.live){
+        G.homeError = "";
         var D = G.data;
         if (q.balance != null && String(q.balance) !== "") D.balance = String(q.balance);
         /* curFeeTotal 是实时费用累计，不是官方「本月共消费」；
@@ -2276,8 +2281,10 @@ window.__onLog = function(line){
         if (q.dead && q.hint) logLine("[一键查] " + q.hint, "warnc");
         (q.errors || []).forEach(function(e){ logLine("[一键查] " + e, "warnc"); });
       } else {
-        (q.errors || []).forEach(function(e){ logLine("[一键查] " + e, "warnc"); });
-        logLine("[一键查] 未取到真实数据，保留其他通道结果", "gray");
+        (q.errors || []).forEach(function(e){ logLine("[一键查] " + e, "err"); });
+        /* v2.17：首页明确显示失败原因，不再空白 */
+        G.homeError = (q.errors && q.errors.length) ? q.errors.join("；") : "未取到真实数据";
+        renderHome();
       }
     }
     var m = line.match(/\[OVERVIEW\]\s*(\{.*\})/);
