@@ -63,6 +63,8 @@ class OnekeyService {
     static let pScore = "/biz-orange/BN/scoreQueryService/getScoreQuery"
     static let pBill = "/biz-orange/BH/newBillsQry/getNewBills"
     static let pPlan = "/biz-orange/BN/userPlanQry/getUserPlanQryNew"
+    /* v2.20：2026-12-07 13:53 HAR 实证，余额亦可从 getAccoutInfo 读取（微信/中国移动 App 现用接口） */
+    static let pAcc = "/biz-orange/BH/accoutQry/getAccoutInfo"
 
     private var seed: [String: Any]?
     private var okConf: [String: Any]?
@@ -211,7 +213,8 @@ class OnekeyService {
         }
         guard !entries.isEmpty else { return (false, "未识别到 HAR 请求条目（请导入 SSL 解密后的 HAR）") }
 
-        let paths = [Self.pFee, Self.pQry, Self.pScore]
+        /* v2.20：新 HAR 只抓到 getAccoutInfo/getNewBills，旧版只认 payFees/score 会导入失败 */
+        let paths = [Self.pFee, Self.pQry, Self.pScore, Self.pBill, Self.pAcc]
         /* AES 常量是公开算法参数（Android 版亦硬编码），必须内建，
            不能依赖 seed.json —— 仓库脱敏版把 iv 清空，旧代码据此构造 AES 直接失败。 */
         let reqKey = "bAIgvwAuA4tbDr9d"
@@ -534,7 +537,13 @@ class OnekeyService {
         /* v2.19：410000 = 一键查会话过期。旧版把 rspBody 空对象当成功 → 首页报「未返回可用数据」。
            现在自动现签新会话并重试一次。 */
         if code == "410000" && !retried {
-            try refreshSession()
+            do {
+                try refreshSession()
+            } catch {
+                throw NSError(domain: "onekey", code: -8,
+                              userInfo: [NSLocalizedDescriptionKey:
+                                "会话已过期，自动续期失败：\(error.localizedDescription)。请重新抓包导入 HAR 或更新 CMCC_BOOTSTRAP"])
+            }
             return try call(path: path, retried: true)
         }
         if !code.isEmpty && code != "000000" {
@@ -574,9 +583,22 @@ class OnekeyService {
 
         /* v2.18：HAR 实证余额在 getPayFeesQueryInfo.rspBody.balance，
            不是 getRealFee.realBalanceFee；旧路径 404 → 整个 fetch 抛异常 → 首页全空。 */
-        let fee = safeBody(Self.pFee, &out, "余额")
-        out.balance = fee["balance"] as? String
-        out.month = fee["payAmount"] as? String
+        let fee = (try? call(path: Self.pFee)).map { rspBody($0) } ?? [:]
+        if let v = fee["balance"] as? String, !v.isEmpty {
+            out.balance = v
+            out.month = fee["payAmount"] as? String
+        } else {
+            /* v2.20：新 HAR 实测官方 App 改走 getAccoutInfo，
+               rspBody.accoutQryInfoHis[].accoutQryInfo[].thisMonthBill 即当前余额。 */
+            let acc = safeBody(Self.pAcc, &out, "账户余额")
+            if let rows = acc["accoutQryInfoHis"] as? [[String: Any]],
+               let first = rows.first,
+               let infos = first["accoutQryInfo"] as? [[String: Any]],
+               let info = infos.first {
+                out.balance = info["thisMonthBill"] as? String
+                out.month = info["thisMonthEntryBill"] as? String
+            }
+        }
 
         /* v2.18：HAR 实证余量是「对象套数组」：
            planRemianFlowListRes.planRemianFlowRes[] / planRemianVoiceListRes.planRemianVoiceInfoRes[]。
