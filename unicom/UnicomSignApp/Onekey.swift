@@ -165,8 +165,8 @@ final class UnicomSession {
         var lines: [String] = ["[HAR] 解析 \(name)"]
         guard let data = text.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let log = obj["log"] as? [String: Any],
-              let entries = log["entries"] as? [[String: Any]] else {
+              let logObj = obj["log"] as? [String: Any],
+              let entries = logObj["entries"] as? [[String: Any]] else {
             lines.append("[HAR] 不是有效的 HAR 文件")
             lines.forEach { log($0) }
             return lines
@@ -204,8 +204,8 @@ final class UnicomSession {
             corpus += " " + url
 
             if url.contains("doubleball/choujiang") || url.contains("dailylottery") {
-                if let em = UCrypto.firstMatch("encryptmobile=([^&\\s\"']+)", in: url),
-                   !em.isEmpty {
+                let em = UCrypto.firstMatch("encryptmobile=([^&\\s\"']+)", in: url)
+                if !em.isEmpty {
                     save(["encryptmobile": em, "lotteryUrl": url])
                 }
             }
