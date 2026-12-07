@@ -25,6 +25,10 @@ class SeedService {
     static let activityId = 17692
     static let channel = "P00000114612"
     static let signTaskId = 3115
+    // v2.19：GitHub 活跃项目 cmcc_coc.py 的幸运三日签（taskId 3157，不抽奖）
+    static let luckyTaskId = 3157
+    static let luckyChannel = "P00000050508"
+    static let luckyReferer = base + "/coc3/canvas/rightsmarket-h5-canvas/online/26xysrqtybld?channelId=" + luckyChannel
     static let referer = base + "/coc3/canvas/rightsmarket-h5-canvas/online/2026dmycj?channelCode=" + channel
     /* v2.18：对齐活跃项目 yuriyoung997/cmcc-auto-signin 的 taskType 分级 */
     static let taskVisit = 1
@@ -260,6 +264,53 @@ class SeedService {
         let growthAfter = (data(req(Self.act + "/api/activity/slgCredits/queryGrowthValue", ["activityId": Self.activityId]))["growthValue"] as? NSNumber)?.intValue ?? 0
         log("  阳光值 \(growth) → \(growthAfter)")
         log("== 结束 · 成功 \(okCount) | 跳过 \(skipCount) | 失败 \(failCount) ==")
+    }
+
+    // MARK: - v2.19 幸运三日签（独立于 AI豆苗签到，同为 coc3 phone 头鉴权）
+
+    func lucky3() {
+        stopped = false
+        log("== 幸运三日签 · 原生闭环 ==")
+        guard login() else { return }
+        let info = req(Self.act + "/cmpp-manage/task/getTaskSignInfo",
+                       ["taskId": Self.luckyTaskId, "needLimit": 0], ref: Self.luckyReferer)
+        let d = data(info)
+        let signedNum = (d["signToday"] as? NSNumber)?.boolValue ?? false
+        let signedBool = (d["signToday"] as? Bool) ?? false
+        let signed = signedNum || signedBool
+        let acc = (d["accumulateCount"] as? NSNumber)?.intValue ?? 0
+        let limited = (d["limitCount"] as? NSNumber)?.boolValue ?? false
+        log("  今日已签：\(signed) · 累签 \(acc) 天")
+        if signed {
+            log("  今日已签，跳过")
+            return
+        }
+        if limited {
+            log("  服务端提示已达签到上限，跳过")
+            return
+        }
+        if dry {
+            log("  [dry] 今日未签，本应签到一次")
+            return
+        }
+        var body: [String: Any] = [
+            "taskId": Self.luckyTaskId,
+            "channelCode": Self.luckyChannel,
+            "needLimit": 0,
+            "wtAc": Self.luckyChannel + "_"
+        ]
+        let jsid = Self.jsidFromTicket(SeedAuth.ticket)
+        body["wtAcId"] = jsid.isEmpty ? UUID().uuidString : jsid
+        let r = req(Self.act + "/cmpp-manage/task/accumulateSign", body, ref: Self.luckyReferer)
+        if resultCode(r) {
+            okCount += 1
+            let awards = (r["data"] as? [[String: Any]] ?? []).compactMap { $0["awardName"] as? String }
+            log("  幸运三日签成功\(awards.isEmpty ? "" : " · " + awards.joined(separator: "/"))")
+        } else {
+            failCount += 1
+            log("  幸运三日签：\(r["msg"] ?? r["message"] ?? "未成功")")
+        }
+        log("== 幸运三日签结束 · 成功 \(okCount) | 失败 \(failCount) ==")
     }
 
     // MARK: - 工具
