@@ -1,9 +1,8 @@
 name: Build IPA
 
 on:
+  # v2.19：改由单次手动 dispatch，避免 Contents API 逐文件 PUT 触发一串重复构建
   workflow_dispatch:
-  push:
-    branches: [ main, master ]
 
 env:
   PROJECT: CmccSignApp.xcodeproj
