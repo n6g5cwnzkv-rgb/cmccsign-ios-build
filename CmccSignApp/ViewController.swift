@@ -56,6 +56,8 @@ class ViewController: UIViewController, WKUIDelegate, WKNavigationDelegate, UIDo
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         bridge.pushOnekeyStatus()
         bridge.pushSSOStatus()
+        // v2.16：页面就绪即启动自动续期（启动换票 + 周期滑动 + 回前台补续）
+        bridge.startAutoRenew()
     }
 
     // MARK: - 文件导入（HAR / cookie.txt / onekey.json）
@@ -142,6 +144,7 @@ struct BridgeShim {
         seedRefresh: function(){ call('seedRefresh'); return 'OK'; },
         keepalive: function(){ call('keepalive'); return 'OK'; },
         ssoRefresh: function(){ call('ssoRefresh'); return 'OK'; },
+        setAutoRenew: function(v){ call('setAutoRenew', !!v); return 'OK'; },
         ssoHarImport: function(t){ call('ssoHarImport', t || ''); return 'OK'; },
         importFile: function(){ call('importFile'); return 'OK'; },
         importSeed: function(){ return 'OK:seed'; },
@@ -154,7 +157,7 @@ struct BridgeShim {
         goldConfig: function(){ return j(prefs.gold); },
         logSnapshot: function(){ return prefs.logs; },
         longTermStatus: function(){ return LIVE.ssoStatus || j(prefs.longterm); },
-        pyInfo: function(){ return 'Swift 原生引擎 v2.15 · 一键登录 / 签到 / 任务 / 保活'; },
+        pyInfo: function(){ return 'Swift 原生引擎 v2.16 · 自动续期 / 一键登录 / 签到 / 任务 / 保活'; },
         seedStatus: function(){ return j(prefs.seed); },
         ticketStatus: function(){ var t = {}; for (var k in prefs.ticket) t[k]=prefs.ticket[k]; t.autoRenew = !!prefs.auto; return j(t); },
         webHallStatus: function(){ return j(prefs.webhall); },
@@ -165,7 +168,7 @@ struct BridgeShim {
         clearLog: function(){ prefs.logs=''; return 'OK'; },
         clearWebHall: function(){ return 'OK'; },
         markLogin: function(){ return 'OK'; },
-        setAutoCheck: function(v){ prefs.auto=!!v; try{ localStorage.setItem('cmcc_auto', v?'1':'0'); }catch(e){} return 'OK'; },
+        setAutoCheck: function(v){ prefs.auto=!!v; try{ localStorage.setItem('cmcc_auto', v?'1':'0'); }catch(e){} call('setAutoRenew', !!v); return 'OK'; },
         setGoldConfig: function(s){ try{ prefs.gold=JSON.parse(s); }catch(e){} return 'OK'; },
         setWorkbenchName: function(n){ prefs.workbenchName=n; return 'OK'; },
         saveCredential: function(){ return 'OK'; },
