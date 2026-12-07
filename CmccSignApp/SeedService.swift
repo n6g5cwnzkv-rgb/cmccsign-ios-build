@@ -200,7 +200,7 @@ class SeedService {
                 let act = isShare ? "分享" : "浏览"
                 if dry { skipCount += 1; log("  [dry] \(act) \(slug)"); continue }
                 if idx > 0 { Thread.sleep(forTimeInterval: Double.random(in: 1.2...2.5)) } // 限频，避免「访问过于频繁」
-                var b: [String: Any] = [
+                let b: [String: Any] = [
                     "channelCode": isShare ? Self.channel : ch,
                     "visitUrl": slug, "taskId": tid
                 ]
