@@ -34,6 +34,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
         super.init()
         // SSOService 读取当前 wxCookie 用（super.init 后才能捕获 self）
         OnekeyAuth.currentCookieBlock = { [weak self] in self?.onekey.authCookie() ?? "" }
+        // v2.21：领券中心取 UID 用一键查域名 Cookie，不能用 wxCookie
+        OnekeyAuth.onekeyCookieBlock = { [weak self] in self?.onekey.onekeyCookie() ?? "" }
         // AI豆苗：优先保险库里用户导入的 coc3_ticket，回退 SSO 长期凭证的 JSESSIONID 串
         SeedAuth.ticketBlock = { [weak self] in
             if let raw = try? Data(contentsOf: Bridge.vaultURL),
