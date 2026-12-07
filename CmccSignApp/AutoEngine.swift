@@ -189,9 +189,10 @@ class AutoEngine {
     }
 
     func seedRefresh() {
-        log("== 种子票保鲜 ==")
-        log("  AI豆苗需 coc3_ticket（抓包 dev.coc.10086.cn 整段 Cookie）")
-        log("  当前 iOS 包未接入该字段，请到「我的」保险库手动校对；一键查与签到不受影响")
+        // v2.17：AI豆苗养成记完整闭环（SSO ticket → phone token → 成长任务/签到/领奖）
+        let seed = SeedService()
+        seed.onLog = { [weak self] line in self?.onLog?(line) }
+        seed.refresh()
     }
 
     // MARK: - 每日签到
