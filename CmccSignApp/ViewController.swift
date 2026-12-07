@@ -157,7 +157,7 @@ struct BridgeShim {
         goldConfig: function(){ return j(prefs.gold); },
         logSnapshot: function(){ return prefs.logs; },
         longTermStatus: function(){ return LIVE.ssoStatus || j(prefs.longterm); },
-        pyInfo: function(){ return 'Swift 原生引擎 v2.17 · AI豆苗 / 自动续期 / 一键登录 / 签到 / 任务 / 保活'; },
+        pyInfo: function(){ return 'Swift 原生引擎 v2.18 · AI豆苗 / 自动续期 / 一键登录 / 签到 / 任务 / 保活'; },
         seedStatus: function(){ return j(prefs.seed); },
         ticketStatus: function(){ var t = {}; for (var k in prefs.ticket) t[k]=prefs.ticket[k]; t.autoRenew = !!prefs.auto; return j(t); },
         webHallStatus: function(){ return j(prefs.webhall); },
@@ -171,7 +171,10 @@ struct BridgeShim {
         setAutoCheck: function(v){ prefs.auto=!!v; try{ localStorage.setItem('cmcc_auto', v?'1':'0'); }catch(e){} call('setAutoRenew', !!v); return 'OK'; },
         setGoldConfig: function(s){ try{ prefs.gold=JSON.parse(s); }catch(e){} return 'OK'; },
         setWorkbenchName: function(n){ prefs.workbenchName=n; return 'OK'; },
-        saveCredential: function(){ return 'OK'; },
+        saveCredential: function(cookie, state, phone, coc3, sms, extra){
+          call('saveCredential', {cookie:cookie||'', state:state||'', phone:phone||'', coc3:coc3||''});
+          return 'OK:saved';
+        },
         pickBackground: function(){ return 'OK'; },
         // ---- 滑动认证（iOS 简化：返回 OK:<签名>，H5 finishAuth 要求 OK: 前缀）----
         slideChallenge: function(){ return String(Date.now()); },
