@@ -32,6 +32,8 @@ struct OnekeyData {
     var ct: String?
     var cu: String?
     var packs = 0
+    var planNames: [String] = []
+    var usedTotal: String?
     var updatedAt: Int = 0
     var phone: String?
     var source = "一键查接口 · 本地直连"
@@ -43,7 +45,8 @@ struct OnekeyData {
             "balance": balance ?? "", "month": month ?? "", "realFee": realFee ?? "",
             "point": point ?? "", "ft": ft ?? "", "fu": fu ?? "",
             "dt": dt ?? "", "du": du ?? "", "ct": ct ?? "", "cu": cu ?? "",
-            "packs": packs, "refreshedAt": updatedAt, "phone": phone ?? "",
+            "packs": packs, "planNames": planNames, "usedTotal": usedTotal ?? "",
+            "feeTotal": month ?? "", "refreshedAt": updatedAt, "phone": phone ?? "",
             "source": source, "errors": errors
         ]
         guard let raw = try? JSONSerialization.data(withJSONObject: d, options: []),
@@ -54,9 +57,12 @@ struct OnekeyData {
 
 class OnekeyService {
     static let host = "clientaccess.10086.cn"
-    static let pFee = "/biz-orange/BN/realFeeQuery/getRealFee"
+    /* v2.18：HAR 实证 getRealFee 路径不存在，真实余额接口是 getPayFeesQueryInfo（rspBody.balance） */
+    static let pFee = "/biz-orange/BN/payFeesQuery/getPayFeesQueryInfo"
     static let pQry = "/biz-orange/BH/newPlanRemainQry/getNewPlanRemainQry"
     static let pScore = "/biz-orange/BN/scoreQueryService/getScoreQuery"
+    static let pBill = "/biz-orange/BH/newBillsQry/getNewBills"
+    static let pPlan = "/biz-orange/BN/userPlanQry/getUserPlanQryNew"
 
     private var seed: [String: Any]?
     private var okConf: [String: Any]?
@@ -438,52 +444,71 @@ class OnekeyService {
         return String(format: "%.2f", d)
     }
 
+    /// 单接口容错：任一接口失败只记 error，不中断其他字段渲染
+    private func safeBody(_ path: String, _ out: inout OnekeyData, _ label: String) -> [String: Any] {
+        do { return rspBody(try call(path: path)) }
+        catch { out.errors.append("\(label)失败：\(error.localizedDescription)"); return [:] }
+    }
+
     func fetch() -> OnekeyData {
         var out = OnekeyData()
         guard hasTemplate() else {
             out.errors.append("未找到一键查凭证模板")
             return out
         }
-        do {
-            // 话费
-            let fee = rspBody(try call(path: Self.pFee))
-            out.balance = fee["realBalanceFee"] as? String
-            out.month = fee["curFeeTotal"] as? String
-            out.realFee = fee["realFee"] as? String
-            // 余量
-            let qry = rspBody(try call(path: Self.pQry))
-            if let res = qry["newPlanRemainQryRes"] as? [String: Any] {
-                if let flows = res["planRemianFlowListRes"] as? [[String: Any]] {
-                    for group in flows {
-                        let type = num(group["flowtype"])
-                        let total = num(group["flowSumNum"])
-                        let used = num(group["flowUsdNum"])
-                        let unit = group["unit"] as? String ?? "03"
-                        let div = unit == "03" ? 1024.0 : 1.0
-                        if type == 0 {
-                            out.ft = fmt(total / div); out.fu = fmt(used / div)
-                        } else if type == 1 {
-                            out.dt = fmt(total / div); out.du = fmt(used / div)
-                        }
-                    }
-                }
-                if let voices = res["planRemianVoiceListRes"] as? [[String: Any]] {
-                    for g in voices {
-                        out.ct = fmt(num(g["voiceSumNum"]))
-                        out.cu = fmt(num(g["voiceUsdNum"]))
-                    }
+
+        /* v2.18：HAR 实证余额在 getPayFeesQueryInfo.rspBody.balance，
+           不是 getRealFee.realBalanceFee；旧路径 404 → 整个 fetch 抛异常 → 首页全空。 */
+        let fee = safeBody(Self.pFee, &out, "余额")
+        out.balance = fee["balance"] as? String
+        out.month = fee["payAmount"] as? String
+
+        /* v2.18：HAR 实证余量是「对象套数组」：
+           planRemianFlowListRes.planRemianFlowRes[] / planRemianVoiceListRes.planRemianVoiceInfoRes[]。
+           旧代码把外层当数组 → 永远解析不到 → 流量/通话全空。 */
+        let qry = safeBody(Self.pQry, &out, "余量")
+        if let res = qry["newPlanRemainQryRes"] as? [String: Any] {
+            if let flowObj = res["planRemianFlowListRes"] as? [String: Any],
+               let flows = flowObj["planRemianFlowRes"] as? [[String: Any]] {
+                for g in flows {
+                    let type = num(g["flowtype"])
+                    let total = num(g["flowSumNum"])
+                    let used = num(g["flowUsdNum"])
+                    /* unit=03 是 KB；H5 以 GB 展示，必须除 1024²。旧代码只除 1024 → 数值放大 1024 倍。 */
+                    let div = (g["unit"] as? String ?? "") == "03" ? 1024.0 * 1024.0 : 1.0
+                    if type == 0 { out.ft = fmt(total / div); out.fu = fmt(used / div) }
+                    else if type == 1 { out.dt = fmt(total / div); out.du = fmt(used / div) }
                 }
             }
-            out.packs = (qry["packNum"] as? Int) ?? 0
-            // 积分
-            let score = rspBody(try call(path: Self.pScore))
-            out.point = score["pointValue"] as? String
-            out.phone = tpl?["tel"] as? String
-            out.updatedAt = Int(Date().timeIntervalSince1970 * 1000)
-            out.ok = true
-        } catch {
-            out.errors.append(error.localizedDescription)
+            if let voiceObj = res["planRemianVoiceListRes"] as? [String: Any],
+               let voices = voiceObj["planRemianVoiceInfoRes"] as? [[String: Any]] {
+                for g in voices {
+                    out.ct = fmt(num(g["voiceSumNum"]))
+                    out.cu = fmt(num(g["voiceUsdNum"]))
+                }
+            }
+            out.usedTotal = (res["planRemianFlowListRes"] as? [String: Any])?["usedtotal"] as? String
         }
+        let plan = safeBody(Self.pPlan, &out, "套餐")
+        if let infos = plan["planQryInfos"] as? [[String: Any]] {
+            out.planNames = infos.compactMap { $0["curPlanName"] as? String }
+            out.packs = infos.count
+        }
+
+        let score = safeBody(Self.pScore, &out, "积分")
+        out.point = score["pointValue"] as? String
+
+        /* 官方本月共消费 = getNewBills.historyBillInfo[0].realConsumeBill（HAR 实证）。 */
+        let bill = safeBody(Self.pBill, &out, "账单")
+        if let history = bill["historyBillInfo"] as? [[String: Any]], let first = history.first {
+            out.realFee = first["realConsumeBill"] as? String
+        }
+
+        out.phone = tpl?["tel"] as? String
+        out.updatedAt = Int(Date().timeIntervalSince1970 * 1000)
+        /* 至少拿到一个真实字段才算 live，避免全失败还显示成功 */
+        out.ok = out.balance != nil || out.ft != nil || out.point != nil || out.realFee != nil
+        if !out.ok && out.errors.isEmpty { out.errors.append("一键查三接口均未返回可用数据") }
         return out
     }
 }
