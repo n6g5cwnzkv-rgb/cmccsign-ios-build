@@ -30,6 +30,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
         super.init()
         // SSOService 读取当前 wxCookie 用（super.init 后才能捕获 self）
         OnekeyAuth.currentCookieBlock = { [weak self] in self?.onekey.authCookie() ?? "" }
+        // AI豆苗：从 SSO 长期凭证取 ticket（appSessionToken 即 JSESSIONID 登录串）
+        SeedAuth.ticketBlock = { [weak self] in self?.sso.ticket() ?? "" }
         sso.onLog = { [weak self] line in
             self?.emit("window.__onLog&&window.__onLog(" + JSONObject.quote(line) + ")")
         }
@@ -118,8 +120,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
         case "ssoRefresh":
             ssoRefreshThen { [weak self] ok in
                 guard let self = self else { return }
-                self.emit("window.__onLog&&window.__onLog(" + JSONObject.quote("[一键登录] " + (ok ? "登录状态已就绪，正在刷新首页数据" : "换票失败，请检查网络或重新导入 HAR")) + ")")
-                if ok { self.publishHomeData() }
+                self.emit("window.__onLog&&window.__onLog(" + JSONObject.quote("[一键登录] " + (ok ? "登录状态已就绪，正在刷新首页数据" : "换票失败；首页仍独立拉取一键查数据")) + ")")
+                self.refreshHome()
                 self.emit("window.__onLoginDone&&window.__onLoginDone()")
             }
         case "setAutoRenew":
@@ -134,11 +136,25 @@ class Bridge: NSObject, WKScriptMessageHandler {
         }
     }
 
-    /// 一键登录后立即重拉首页真值，H5 通过 [ONEKEY] 日志解析并渲染
+    /// 拉首页真值并推给 H5。无论成功失败都推 [ONEKEY]（带 errors），
+    /// 首页不再因 SSO 换票失败而永远空白。一键查走 clientaccess 域，与 wx SSO 独立。
     private func publishHomeData() {
         let d = onekey.fetch()
-        emit("window.__onLog&&window.__onLog(" + JSONObject.quote("[ONEKEY] " + d.json()) + ")")
+        if !d.ok && d.errors.isEmpty {
+            var e = d
+            e.errors = ["一键查未返回数据：请检查内置凭证是否过期（更新 CMCC_BOOTSTRAP secret）"]
+            emit("window.__onLog&&window.__onLog(" + JSONObject.quote("[ONEKEY] " + e.json()) + ")")
+        } else {
+            emit("window.__onLog&&window.__onLog(" + JSONObject.quote("[ONEKEY] " + d.json()) + ")")
+        }
         emit("window.__onOnekeyDone&&window.__onOnekeyDone()")
+    }
+
+    /// 供页面就绪 / 自动续期无条件调用：后台拉首页，不依赖 SSO 换票结果
+    func refreshHome() {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            self?.publishHomeData()
+        }
     }
 
     /// SSO 动态换票：成功后把新 cookie 写回 onekey 的 wxCookie
@@ -163,6 +179,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
     func startAutoRenew() {
         guard !renewStarted else { return }
         renewStarted = true
+        // 首页一键查无条件先拉一次，不依赖 SSO 凭证（凭证过期时首页也能显示诊断）
+        refreshHome()
         guard autoRenewEnabled, sso.hasCredential() else { return }
         emit("window.__onLog&&window.__onLog('[自动续期] 已启动 · 启动即换票，每 30 分钟滑动续期')")
         renewNow(silent: false)
@@ -189,12 +207,13 @@ class Bridge: NSObject, WKScriptMessageHandler {
             if ok {
                 self.lastRenewSuccess = Date().timeIntervalSince1970
                 if !silent {
-                    self.emit("window.__onLog&&window.__onLog('[自动续期] 换票成功 · 首页已刷新')")
+                    self.emit("window.__onLog&&window.__onLog('[自动续期] 换票成功 · 正在刷新首页')")
                 }
-                self.publishHomeData()
             } else if !silent {
-                self.emit("window.__onLog&&window.__onLog('[自动续期] 换票失败，将按周期重试；长期凭证过期需更新 secret')")
+                self.emit("window.__onLog&&window.__onLog('[自动续期] 换票失败，将按周期重试；首页仍独立拉取')")
             }
+            // 首页一键查走独立域，无论 SSO 换票成败都拉一次，避免首页空白
+            self.refreshHome()
             self.pushSSOStatus()
         }
     }
