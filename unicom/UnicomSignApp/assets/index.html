@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050A1E">
+<title>联通助手</title>
+<style>
+:root{
+  --bg:#050A1E; --glass:rgba(20,32,64,.62); --line:rgba(140,180,255,.16);
+  --cyan:#54e6ff; --purple:#a88bff; --gold:#ffd479; --red:#ff6f91;
+  --text:#eaf1ff; --muted:#8ea3c8; --ok:#4ee6a8;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+  min-height:100vh}
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.aurora{position:fixed;inset:0;z-index:-1;overflow:hidden;background:
+  radial-gradient(60% 40% at 12% 2%,rgba(55,120,255,.28),transparent 70%),
+  radial-gradient(55% 38% at 88% 12%,rgba(168,139,255,.24),transparent 70%),
+  radial-gradient(70% 50% at 50% 100%,rgba(20,190,210,.14),transparent 70%),
+  linear-gradient(180deg,#050A1E,#08122c 60%,#050A1E)}
+.aurora::after{content:"";position:absolute;inset:0;opacity:.35;
+  background-image:linear-gradient(rgba(120,170,255,.06) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(120,170,255,.06) 1px,transparent 1px);
+  background-size:34px 34px}
+header{padding:calc(22px + env(safe-area-inset-top)) 20px 14px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;
+  background:linear-gradient(135deg,#2f7bff,#a88bff);box-shadow:0 8px 26px rgba(80,120,255,.45);
+  font-weight:800;font-size:19px;color:#fff}
+h1{font-size:20px;margin:0;letter-spacing:.5px}
+.brand small{display:block;font-size:11px;color:var(--muted);margin-top:3px;letter-spacing:.4px}
+.ver{margin-left:auto;font-size:11px;color:var(--cyan);border:1px solid rgba(84,230,255,.3);
+  padding:5px 9px;border-radius:20px;background:rgba(84,230,255,.08)}
+main{padding:6px 16px 16px}
+section[hidden]{display:none}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:22px;
+  padding:18px;margin-bottom:14px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:0 18px 48px rgba(0,0,0,.28)}
+.card h2{font-size:14px;margin:0 0 14px;color:var(--text);display:flex;align-items:center;gap:8px}
+.card h2::before{content:"";width:3px;height:14px;border-radius:3px;
+  background:linear-gradient(180deg,var(--cyan),var(--purple))}
+.hero{background:linear-gradient(135deg,rgba(38,78,168,.55),rgba(88,54,158,.45));
+  border-color:rgba(150,190,255,.25)}
+.hero-top{display:flex;align-items:center;gap:12px}
+.avatar{width:50px;height:50px;border-radius:16px;background:linear-gradient(135deg,#54e6ff,#7a6bff);
+  display:grid;place-items:center;font-size:22px;color:#04122b;font-weight:800}
+.who{flex:1;min-width:0}
+.who b{font-size:16px;display:block}
+.who span{font-size:12px;color:#b9cdf0}
+.pill{font-size:11px;padding:5px 10px;border-radius:30px;border:1px solid rgba(78,230,168,.4);
+  color:var(--ok);background:rgba(78,230,168,.1);white-space:nowrap}
+.pill.off{color:var(--red);border-color:rgba(255,111,145,.4);background:rgba(255,111,145,.1)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+button{font-family:inherit;cursor:pointer;border:0;color:#fff;font-size:13px;font-weight:600;
+  padding:12px 14px;border-radius:14px;transition:transform .12s,opacity .12s}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45}
+.btn-main{grid-column:1/-1;background:linear-gradient(100deg,#2f7bff,#8a68ff);
+  box-shadow:0 10px 24px rgba(70,110,255,.34)}
+.btn-ghost{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+.btn-warn{background:rgba(255,111,145,.14);border:1px solid rgba(255,111,145,.3);color:#ffb3c7}
+.btn-sm{padding:8px 12px;font-size:12px;border-radius:11px}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.metric{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);
+  border-radius:16px;padding:13px}
+.metric .t{font-size:11px;color:var(--muted);margin-bottom:6px}
+.metric .v{font-size:18px;font-weight:700;color:var(--cyan)}
+.metric .v small{font-size:11px;color:var(--muted);margin-left:3px;font-weight:400}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);font-size:12px;padding:22px 8px}
+.task{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:14px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);margin-bottom:8px}
+.task input{width:18px;height:18px;accent-color:#7a6bff}
+.task .tn{flex:1;font-size:13px}
+.task .td{font-size:11px;color:var(--muted);margin-top:3px}
+.runbar{display:flex;gap:10px;margin-top:12px}
+.runbar button{flex:1}
+#logBox{max-height:230px;overflow:auto;font:11px/1.65 ui-monospace,Menlo,Consolas,monospace;
+  color:#a9c4e6;white-space:pre-wrap;word-break:break-all}
+.logline{border-left:2px solid rgba(84,230,255,.35);padding-left:8px;margin-bottom:3px}
+.logline.ok{border-color:var(--ok);color:#b9f5d9}
+.logline.err{border-color:var(--red);color:#ffc0cf}
+.result{font-size:12px;padding:9px 11px;border-left:2px solid var(--ok);
+  background:rgba(78,230,168,.07);border-radius:0 10px 10px 0;margin-bottom:7px}
+.result.bad{border-color:var(--red);background:rgba(255,111,145,.07)}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;text-align:center;font-size:12px;padding:9px;border-radius:12px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:var(--muted)}
+.tab.on{background:linear-gradient(100deg,rgba(47,123,255,.4),rgba(138,104,255,.4));
+  color:#fff;border-color:rgba(150,190,255,.3)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px}
+input[type=text],input[type=password],textarea{width:100%;background:rgba(4,10,28,.6);
+  border:1px solid rgba(140,180,255,.2);border-radius:12px;padding:11px 12px;
+  color:var(--text);font-size:13px;font-family:inherit;outline:none}
+input:focus,textarea:focus{border-color:rgba(84,230,255,.6)}
+textarea{height:110px;resize:vertical;font:11px/1.5 ui-monospace,monospace}
+.tiny{font-size:11px;color:var(--muted);line-height:1.7;margin-top:10px}
+.dock{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));
+  height:58px;border-radius:20px;background:rgba(12,22,50,.82);border:1px solid var(--line);
+  backdrop-filter:blur(20px);display:flex;z-index:20;
+  box-shadow:0 12px 34px rgba(0,0,0,.4)}
+.dock div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;font-size:10px;color:var(--muted)}
+.dock div.on{color:var(--cyan)}
+.dock i{font-style:normal;font-size:18px;line-height:1}
+.toast{position:fixed;left:50%;top:calc(20px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);
+  background:rgba(12,24,54,.95);border:1px solid rgba(84,230,255,.35);color:#fff;
+  padding:10px 16px;border-radius:14px;font-size:12px;z-index:50;opacity:0;
+  transition:opacity .2s,transform .2s;pointer-events:none;max-width:86vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.mask{position:fixed;inset:0;background:rgba(2,6,18,.78);z-index:40;display:none;
+  align-items:flex-end;padding:12px}
+.mask.on{display:flex}
+.sheet{width:100%;background:#101c3a;border:1px solid var(--line);border-radius:22px;
+  padding:18px;max-height:82vh;overflow:auto}
+.sheet h3{margin:0 0 12px;font-size:15px}
+</style>
+</head>
+<body>
+<div class="aurora"></div>
+
+<header>
+  <div class="brand">
+    <div class="logo">联</div>
+    <div><h1>联通助手</h1><small>CHINA UNICOM · NATIVE ENGINE</small></div>
+    <div class="ver">v1.0</div>
+  </div>
+</header>
+
+<main>
+  <section id="page-home">
+    <div class="card hero">
+      <div class="hero-top">
+        <div class="avatar">📶</div>
+        <div class="who"><b id="whoTitle">尚未登录</b><span id="whoSub">导入 HAR 或短信登录</span></div>
+        <div class="pill off" id="loginPill">未连接</div>
+      </div>
+      <div class="actions">
+        <button class="btn-main" id="btnQuery">⚡ 一键查余量</button>
+        <button class="btn-ghost" id="btnHar">📂 导入 HAR</button>
+        <button class="btn-ghost" id="btnPaste">📋 粘贴抓包</button>
+      </div>
+      <div class="tiny" id="credSource">凭证只保存在本机沙盒，不会上传。</div>
+    </div>
+
+    <div class="card">
+      <h2>账户概览</h2>
+      <div class="metrics" id="metrics">
+        <div class="empty">点「一键查余量」读取流量、语音、话费与积分</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>任务清单</h2>
+      <div id="taskList"></div>
+      <div class="runbar">
+        <button class="btn-main" id="btnRun">▶ 执行勾选任务</button>
+        <button class="btn-warn" id="btnStop">■ 停止</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>运行日志</h2>
+      <div id="logBox"></div>
+      <div class="runbar"><button class="btn-ghost btn-sm" id="btnClearLog">清空日志</button></div>
+    </div>
+  </section>
+
+  <section id="page-login" hidden>
+    <div class="card">
+      <h2>连接方式</h2>
+      <div class="tabs">
+        <div class="tab on" data-tab="har">HAR 导入</div>
+        <div class="tab" data-tab="token">凭证直填</div>
+        <div class="tab" data-tab="sms">短信登录</div>
+      </div>
+
+      <div id="tab-har">
+        <div class="field"><label>从抓包文件自动提取 token_online / appId / Cookie</label>
+          <button class="btn-main" id="btnHar2" style="width:100%">选择 ProxyPin / Charles HAR 文件</button></div>
+        <div class="tiny">需抓包包含联通 App 的 onLine.htm 或 radomLogin.htm 请求。也可直接粘贴 HAR 全文。</div>
+      </div>
+
+      <div id="tab-token" hidden>
+        <div class="field"><label>token_online</label><input type="text" id="inToken" placeholder="抓包中的 token_online"></div>
+        <div class="field"><label>appId（可留空自动生成）</label><input type="text" id="inAppId" placeholder="appId"></div>
+        <div class="field"><label>手机号（可留空自动识别）</label><input type="text" id="inMobile" placeholder="11 位手机号"></div>
+        <button class="btn-main" id="btnSaveToken" style="width:100%">保存并验证</button>
+      </div>
+
+      <div id="tab-sms" hidden>
+        <div class="field"><label>手机号</label><input type="text" id="inSmsMobile" placeholder="11 位手机号"></div>
+        <button class="btn-main" id="btnSendSms" style="width:100%">发送验证码</button>
+        <div class="field" style="margin-top:14px"><label>短信验证码</label><input type="text" id="inSmsCode" placeholder="6 位验证码"></div>
+        <button class="btn-main" id="btnSmsLogin" style="width:100%">登录并保存凭证</button>
+        <div class="tiny">触发腾讯安全验证时需先在浏览器完成滑块，再重试发送。验证码不会离开本机。</div>
+      </div>
+
+      <div class="runbar" style="margin-top:18px">
+        <button class="btn-warn" id="btnClear">清空本机凭证</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="page-about" hidden>
+    <div class="card">
+      <h2>引擎说明</h2>
+      <div class="tiny" style="font-size:12px">
+        <p><b>接口来源</b>：cu-tools（签到区 / 任务中心 / 积分中心）、unicom-daily-tasks（短信登录协议）、chavyleung/scripts（余量 / 抽奖）。</p>
+        <p><b>登录</b>：支持 HAR 抓包提取 token_online、手动填入凭证、短信验证码原生 RSA 登录三种方式。</p>
+        <p><b>余量</b>：queryUserInfoSeven.htm，返回 dataList 中的流量、语音、短信、积分、话费等项。</p>
+        <p><b>签到</b>：6 宫格签到区 getContinuous / daySign；任务中心 taskList / completeTask / getTaskReward；月签 getMonthSign。</p>
+        <p><b>抽奖</b>：需先导入含 dailylottery 页面的 HAR，以提取 encryptmobile 与抽奖 URL。</p>
+        <p><b>存储</b>：凭证写入 App 沙盒 unicom_vault.json，不上传任何服务器。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="dock">
+  <div class="on" data-page="home"><i>⌂</i>首页</div>
+  <div data-page="login"><i>⚿</i>登录</div>
+  <div data-page="about"><i>◈</i>关于</div>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<div class="mask" id="mask">
+  <div class="sheet">
+    <h3>粘贴 HAR 抓包内容</h3>
+    <textarea id="harText" placeholder="把 HAR 文件全文粘贴到这里"></textarea>
+    <div class="runbar">
+      <button class="btn-ghost" id="btnCancelPaste">取消</button>
+      <button class="btn-main" id="btnDoPaste">解析并导入</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var taskDefs = [
+    {id:'query', name:'一键查余量', desc:'流量 / 语音 / 话费 / 积分'},
+    {id:'sign', name:'每日签到', desc:'6 宫格签到区'},
+    {id:'task', name:'签到任务中心', desc:'浏览 + 完成 + 领奖'},
+    {id:'month', name:'月签有礼', desc:'领取月签奖励'},
+    {id:'red', name:'话费红包', desc:'读取红包余额'},
+    {id:'lottery', name:'天天抽奖', desc:'需 HAR 提取 encryptmobile'}
+  ];
+  var state = {status:{}, query:null, results:[]};
+
+  function $(id){ return document.getElementById(id); }
+  function toast(msg){
+    var t = $('toast'); t.textContent = String(msg); t.classList.add('on');
+    clearTimeout(t.timer); t.timer = setTimeout(function(){ t.classList.remove('on'); }, 2400);
+  }
+  function parse(raw){
+    try{ return JSON.parse(typeof raw === 'string' ? raw : String(raw)); }
+    catch(e){ return {}; }
+  }
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];
+    });
+  }
+
+  window.__renderLog = function(line){
+    var box = $('logBox');
+    var d = document.createElement('div');
+    d.className = 'logline';
+    if (/失败|错误|异常|缺少/.test(line)) d.className += ' err';
+    else if (/成功|完成|就绪|领取/.test(line)) d.className += ' ok';
+    d.textContent = line;
+    box.appendChild(d);
+    while (box.childNodes.length > 180) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  };
+
+  window.__renderStatus = function(s){
+    state.status = s || {};
+    var has = !!state.status.has;
+    $('whoTitle').textContent = has ? ('号码 ' + (state.status.mobile || '已登录')) : '尚未登录';
+    $('whoSub').textContent = has
+      ? ((state.status.province || '中国联通') + ' · ' + (state.status.capturedAt || '凭证已就绪'))
+      : '导入 HAR 或短信登录';
+    var pill = $('loginPill');
+    pill.textContent = has ? (state.status.hasEcs ? '已连接' : '凭证就绪') : '未连接';
+    pill.className = has ? 'pill' : 'pill off';
+    $('credSource').textContent = has
+      ? ('来源：' + (state.status.source || '本机凭证') + ' · 只保存在设备沙盒')
+      : '凭证只保存在本机沙盒，不会上传。';
+  };
+
+  window.__renderQuery = function(raw){
+    var d = parse(raw);
+    if (!d.ok) { toast(d.msg || '一键查失败'); return; }
+    state.query = d;
+    var items = d.items || [];
+    var box = $('metrics');
+    if (!items.length) { box.innerHTML = '<div class="empty">接口返回空数据</div>'; return; }
+    box.innerHTML = items.map(function(it){
+      return '<div class="metric"><div class="t">' + esc(it.title || '项目') + '</div>' +
+        '<div class="v">' + esc(it.number) + '<small>' + esc(it.unit || '') + '</small></div></div>';
+    }).join('');
+    toast('余量已更新');
+  };
+
+  window.__renderRun = function(raw){
+    var d = parse(raw);
+    state.results = d.results || [];
+    var box = $('resultBox');
+    if (!box) return;
+    box.innerHTML = state.results.map(function(r){
+      return '<div class="result' + (r.ok ? '' : ' bad') + '"><b>' + esc(r.name) + '</b> · ' +
+        esc(r.msg || (r.ok ? '完成' : '失败')) + '</div>';
+    }).join('');
+    toast('任务执行完成');
+  };
+
+  window.__renderSms = function(raw){
+    var d = parse(raw);
+    toast(d.msg || (d.ok ? '完成' : '失败'));
+    if (d.ok && d.url) {
+      setTimeout(function(){ window.UNICOM.openUrl(d.url); }, 400);
+    }
+  };
+
+  function renderTasks(){
+    var box = $('taskList');
+    box.innerHTML = taskDefs.map(function(t){
+      var checked = localStorage.getItem('uc_task_' + t.id) !== '0';
+      return '<label class="task"><input type="checkbox" data-id="' + t.id + '"' +
+        (checked ? ' checked' : '') + '>' +
+        '<div><div class="tn">' + t.name + '</div><div class="td">' + t.desc + '</div></div></label>';
+    }).join('') + '<div id="resultBox"></div>';
+    Array.prototype.forEach.call(box.querySelectorAll('input[type=checkbox]'), function(el){
+      el.addEventListener('change', function(){
+        localStorage.setItem('uc_task_' + el.dataset.id, el.checked ? '1' : '0');
+      });
+    });
+  }
+
+  function checkedIds(){
+    var ids = [];
+    Array.prototype.forEach.call($('taskList').querySelectorAll('input:checked'), function(el){
+      ids.push(el.dataset.id);
+    });
+    return ids;
+  }
+
+  document.addEventListener('DOMContentLoaded', function(){
+    renderTasks();
+
+    Array.prototype.forEach.call(document.querySelectorAll('.dock div'), function(el){
+      el.addEventListener('click', function(){
+        Array.prototype.forEach.call(document.querySelectorAll('.dock div'), function(x){
+          x.classList.remove('on');
+        });
+        el.classList.add('on');
+        var p = el.dataset.page;
+        ['home','login','about'].forEach(function(n){
+          $('page-' + n).hidden = (n !== p);
+        });
+      });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(el){
+      el.addEventListener('click', function(){
+        Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(x){ x.classList.remove('on'); });
+        el.classList.add('on');
+        ['har','token','sms'].forEach(function(n){ $('tab-' + n).hidden = (n !== el.dataset.tab); });
+      });
+    });
+
+    $('btnQuery').addEventListener('click', function(){ window.UNICOM.query(); });
+    $('btnHar').addEventListener('click', function(){ window.UNICOM.importFile(); });
+    $('btnHar2').addEventListener('click', function(){ window.UNICOM.importFile(); });
+    $('btnPaste').addEventListener('click', function(){ $('mask').classList.add('on'); });
+    $('btnCancelPaste').addEventListener('click', function(){ $('mask').classList.remove('on'); });
+    $('btnDoPaste').addEventListener('click', function(){
+      var t = $('harText').value.trim();
+      if (!t) { toast('请先粘贴 HAR 内容'); return; }
+      window.UNICOM.importHAR(t);
+      $('mask').classList.remove('on');
+    });
+    $('btnRun').addEventListener('click', function(){
+      var ids = checkedIds();
+      if (!ids.length) { toast('请先勾选任务'); return; }
+      window.UNICOM.run(ids);
+    });
+    $('btnStop').addEventListener('click', function(){ window.UNICOM.stop(); });
+    $('btnClearLog').addEventListener('click', function(){ $('logBox').innerHTML = ''; window.UNICOM.clearLog(); });
+
+    $('btnSaveToken').addEventListener('click', function(){
+      window.UNICOM.setToken($('inToken').value.trim(), $('inAppId').value.trim(), $('inMobile').value.trim());
+    });
+    $('btnSendSms').addEventListener('click', function(){
+      window.UNICOM.sms('send', $('inSmsMobile').value.trim(), '');
+    });
+    $('btnSmsLogin').addEventListener('click', function(){
+      window.UNICOM.sms('login', $('inSmsMobile').value.trim(), $('inSmsCode').value.trim());
+    });
+    $('btnClear').addEventListener('click', function(){ window.UNICOM.clear(); });
+  });
+})();
+</script>
+</body>
+</html>
