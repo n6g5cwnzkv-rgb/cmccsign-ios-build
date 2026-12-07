@@ -911,17 +911,18 @@
       <div class="kv"><span class="k">票据状态</span><span class="v" id="mTicketText">--</span></div>
       <div class="kv"><span class="k">长期凭证</span><span class="v" id="mLt">--</span></div>
       <div class="kv"><span class="k">自动续期</span><span class="v" id="mAuto">--</span></div>
+      <div class="kv"><span class="k">下次自动换票</span><span class="v" id="mNext">--</span></div>
       <div class="kv"><span class="k">长效种子票</span><span class="v" id="mSeed">--</span></div>
       <div class="kv"><span class="k">一键查直连</span><span class="v" id="mOnekey">--</span></div>
       <label class="switch"><input type="checkbox" id="f_auto" onchange="toggleAutoCheck()">
-        自动续期 / 启动时显示票据状态（每 30 分钟滑动续期）</label>
+        自动续期（启动即换票 · 每 30 分钟滑动续期 · 回前台自动补续，无需抓包）</label>
       <div class="actions">
         <button class="primary" onclick="onekeyRefresh()">⚡ 一键查直连</button>
-        <button class="blueb" onclick="ssoRefresh()">↻ 一键登录（免抓包）</button>
+        <button class="blueb" onclick="ssoRefresh()">↻ 立即换票并刷新</button>
         <button class="ghost" onclick="relogin()">刷新票据</button>
         <button class="ghost" onclick="onekeyHar()">✦ 更新查模板</button>
       </div>
-      <div class="tiny" style="margin-top:6px">已内置一键登录凭证：点上面按钮自动换票并刷新首页，无需导入抓包。</div>
+      <div class="tiny" style="margin-top:6px">已内置一键登录凭证并自动续期：每次打开 App 自动换票、刷新首页真值，全程无需导入抓包。只有长期凭证本身过期时才需更新一次内置凭证。</div>
       <div class="actions" style="margin-top:6px">
         <button class="ghost" onclick="keepalive()">⟳ 立即保活</button>
       </div>
@@ -1609,6 +1610,7 @@ function renderOnekeyStatus(){
 }
 window.__onOnekeyDone = function(){
   renderOnekeyStatus();
+  try { renderMine(); } catch(e){}   /* v2.16：自动续期回推后同步"我的"票据状态 */
   if (G.chain === "onekey") chainOverview();   /* 启动链：接着跑明文接口 + 官方页兜底 */
 };
 window.__onOnekeyHarDone = function(){
@@ -1789,7 +1791,10 @@ function renderMine(){
     ? Math.floor(left/60) + " 分 " + (left%60) + " 秒（30 分钟滑动续期）" : "--";
   $("mTicketText").textContent = t.text || "--";
   $("mLt").textContent = lt.text || "--";
-  $("mAuto").textContent = t.autoRenew ? "已开启" : "已关闭";
+  $("mAuto").textContent = lt.autoText || (lt.autoOn !== undefined ? (lt.autoOn ? "已开启" : "已关闭") : (t.autoRenew ? "已开启" : "已关闭"));
+  var nx = $("mNext");
+  if (nx) nx.textContent = (lt.nextRenewIn > 0)
+    ? Math.floor(lt.nextRenewIn/60) + " 分 " + (lt.nextRenewIn%60) + " 秒后" : (lt.autoOn ? "即将首次换票" : "--");
   try {
     var sd = JSON.parse(CMCC.seedStatus() || "{}");
     $("mSeed").textContent = sd.hasRefresh
@@ -1797,8 +1802,9 @@ function renderMine(){
       : "未装载";
   } catch(e){ $("mSeed").textContent = "--"; }
   try { renderWebHall(); } catch(e){}
-  $("mineState").textContent = t.autoRenew ? "自动续期 ON" : "手动模式";
-  try { $("f_auto").checked = !!t.autoRenew; } catch(e){}
+  var autoOn = (lt.autoOn !== undefined) ? !!lt.autoOn : !!t.autoRenew;
+  $("mineState").textContent = autoOn ? "自动续期 ON" : "手动模式";
+  try { $("f_auto").checked = autoOn; } catch(e){}
   syncBgHint();
 }
 
