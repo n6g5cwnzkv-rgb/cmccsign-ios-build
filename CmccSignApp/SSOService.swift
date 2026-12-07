@@ -298,4 +298,8 @@ struct OnekeyAuth {
         return currentCookieBlock?() ?? ""
     }
     static var currentCookieBlock: (() -> String)?
+
+    /// v2.21：一键查（clientaccess）专用 Cookie，含 UID；领券中心取 UID 用。
+    static func onekeyCookie() -> String { onekeyCookieBlock?() ?? "" }
+    static var onekeyCookieBlock: (() -> String)?
 }
