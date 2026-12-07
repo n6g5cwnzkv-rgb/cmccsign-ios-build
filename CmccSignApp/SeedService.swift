@@ -128,7 +128,7 @@ class SeedService {
             let m = "\(r["message"] ?? r["msg"] ?? "未知")"
             log("  AI豆苗登录失败：\(m)")
             if m.contains("过期") || (r["code"] as? String) == "40006" {
-                log("  → ticket 已失效：请到「我的 → 保险库」重新抓包粘贴 coc3_ticket，或更新 CMCC_BOOTSTRAP secret")
+                log("  → ticket 已失效：先点「一键登录/一键查」触发现签续期（会自动更新票据）；仍失败再到「我的 → 保险库」粘贴 coc3_ticket 或更新 CMCC_BOOTSTRAP secret")
             }
             return false
         }
@@ -270,7 +270,7 @@ class SeedService {
 
     func lucky3() {
         stopped = false
-        log("== 幸运三日签 · 原生闭环 ==")
+        log("== 幸运三日签 · 正在执行签到（原生直连） ==")
         guard login() else { return }
         let info = req(Self.act + "/cmpp-manage/task/getTaskSignInfo",
                        ["taskId": Self.luckyTaskId, "needLimit": 0], ref: Self.luckyReferer)
