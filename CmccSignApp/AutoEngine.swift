@@ -396,6 +396,63 @@ class AutoEngine {
         }
     }
 
+    // MARK: - v2.20 游戏打卡 / 限时券（2026-12-07 13:53 HAR 实证）
+
+    private static let gameRef = "https://wx.10086.cn/qwhdhub/diy-client/1126086939?A_C_CODE=pXMkQhEmZ7&channelId=P00000003906"
+
+    func gameClockIn() {
+        log("== 移动游戏中心 · 每日打卡 ==")
+        let st = post("https://wx.10086.cn/qwhdhub/api/diySaturdayGame/getClockInStatus",
+                      [:], write: false, referer: Self.gameRef)
+        guard isOK(st) else {
+            failCount += 1
+            log("  打卡状态查询失败：\(msg(st))")
+            return
+        }
+        let d = data(st)
+        let message = d["message"] as? String ?? ""
+        let days = intVal(d["consecutiveDays"])
+        log("  连续 \(days) 天 · \(message.isEmpty ? "状态已读取" : message)")
+        if message.contains("已签到") {
+            skipCount += 1
+            return
+        }
+        let r = post("https://wx.10086.cn/qwhdhub/api/diySaturdayGame/clockIn",
+                     [:], referer: Self.gameRef)
+        if isOK(r) {
+            okCount += 1
+            log("  游戏打卡成功（游戏币已入账）")
+        } else if msg(r).contains("已签到") {
+            skipCount += 1
+            log("  今日已签到（服务端确认）")
+        } else {
+            failCount += 1
+            log("  游戏打卡失败：\(msg(r))")
+        }
+    }
+
+    func seckillCoupons() {
+        log("== 限时秒杀券 · 只读查询 ==")
+        let r = post("https://wx.10086.cn/qwhdhub/diyLottery/querySeckillCoupons",
+                     ["componentId": "50E3cC0-lD5Gw0gMrrZ9"],
+                     write: false, referer: Self.gameRef)
+        guard isOK(r) else {
+            failCount += 1
+            log("  限时券查询失败：\(msg(r))")
+            return
+        }
+        let rows = r["data"] as? [[String: Any]] ?? []
+        log("  限时券 \(rows.count) 组")
+        for row in rows.prefix(5) {
+            guard let session = row["activitySession"] as? [String: Any] else { continue }
+            let start = String(describing: session["startTime"] ?? "")
+            let end = String(describing: session["endTime"] ?? "")
+            let prizes = row["prizes"] as? [[String: Any]] ?? []
+            let names = prizes.prefix(3).compactMap { $0["name"] as? String }.joined(separator: "、")
+            if !start.isEmpty { log("  \(start) ~ \(end)：\(names)") }
+        }
+    }
+
     // MARK: - 总入口
 
     func run(ids: [String], dryRun: Bool) {
@@ -421,6 +478,8 @@ class AutoEngine {
             case "tasks": tasks(attempt: !dryRun)
             case "keepalive": keepalive()
             case "seed": seedRefresh()
+            case "game": gameClockIn()
+            case "seckill": seckillCoupons()
             case "lucky":
                 let seed = SeedService()
                 seed.onLog = { [weak self] line in self?.log(line) }
@@ -595,8 +654,12 @@ class VoucherService {
         let r = try json(body)
         let code = String(describing: r["retCode"] ?? "")
         guard code == "000000" else {
+            /* v2.20：实测旧 UID 会返回 retCode 999999，属引导凭证过期，不是接口故障 */
+            let stale = (code == "999999")
             throw NSError(domain: "voucher", code: -5,
-                          userInfo: [NSLocalizedDescriptionKey: "initMessage \(code) \(r["retMsg"] ?? "")"])
+                          userInfo: [NSLocalizedDescriptionKey:
+                            stale ? "领券登录态已失效：请重新抓包导入 HAR 或更新 CMCC_BOOTSTRAP（initMessage \(code)）"
+                                  : "initMessage \(code) \(r["retMsg"] ?? "")"])
         }
         let setCookie = http.value(forHTTPHeaderField: "Set-Cookie") ?? ""
         let sid = OnekeyService.cookieValue(setCookie, key: "jsessionid-cmcc") ?? ""
