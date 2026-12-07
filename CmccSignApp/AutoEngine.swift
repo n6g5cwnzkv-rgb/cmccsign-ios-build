@@ -431,6 +431,37 @@ class AutoEngine {
         }
     }
 
+    /// v2.21：周三充值日 —— 只做「浏览签到活动页面」(llym) 纯签到，
+    /// 绝不碰 czhf(单笔充值1元)、ljdk*(邀请打卡)、yqyh(邀请助力) 等真充值/助力任务。
+    func wedCheckIn() {
+        log("== 周三充值日 · 仅签到（不充值/不邀请） ==")
+        let ref = "https://wx.10086.cn/hlwyxhdhub/act-wedrecharge/index.html?pageId=1849008675699650560&channelId=P00000003915"
+        let st = post("https://wx.10086.cn/hlwyxhdhub/api/wedrecharge/querySignActInfo",
+                      [:], write: false, referer: ref)
+        let d = data(st)
+        let signed = String(describing: d["isTodaySign"] ?? "") == "1"
+        if signed {
+            skipCount += 1
+            log("  今日已签到，跳过")
+            return
+        }
+        guard !dry else { log("  [dry] 本应签到一次（llym 浏览签到页）"); return }
+        // HAR 实证：signFinishTask {"taskId":"llym"} → code 0 success，纯签到零充值
+        let r = post("https://wx.10086.cn/hlwyxhdhub/api/wedrecharge/signFinishTask",
+                     ["taskId": "llym"], referer: ref)
+        let code = String(describing: r["code"] ?? "")
+        if code == "0" {
+            okCount += 1
+            log("  签到成功（llym，未产生充值）")
+        } else if code == "160030" {
+            failCount += 1
+            log("  签到接口限流/网络异常（160030），可稍后重试")
+        } else {
+            failCount += 1
+            log("  签到失败：\(code) \(msg(r))")
+        }
+    }
+
     func seckillCoupons() {
         log("== 限时秒杀券 · 只读查询 ==")
         let r = post("https://wx.10086.cn/qwhdhub/diyLottery/querySeckillCoupons",
@@ -489,7 +520,7 @@ class AutoEngine {
                 v.onLog = { [weak self] line in self?.log(line) }
                 v.run(dry: dryRun)
             case "gold": log("  [AI豆兑换] 需在「价格开关」显式开启，iOS 版不执行兑换写操作")
-            case "wed": log("  [周三充值日] 涉及真实充值，iOS 版跳过")
+            case "wed": wedCheckIn()
             default: log("  未知任务 \(id)")
             }
         }
@@ -595,9 +626,23 @@ class VoucherService {
 
     func run(dry: Bool) {
         log("== 领券中心 · 免费无门槛券 ==")
-        let onekeyCookie = OnekeyAuth.currentCookie()
-        let uid = OnekeyService.cookieValue(onekeyCookie, key: "UID") ?? ""
-        guard !uid.isEmpty else { log("  领券中心：一键查 Cookie 缺 UID，请先一键登录"); return }
+        /* v2.21：UID 只在一键查（clientaccess）Cookie 里，wxCookie 没有。
+           三源回退：运行时一键查 Cookie → bootstrap → 沙盒 onekey.json 原文。 */
+        var onekeyCookie = OnekeyAuth.onekeyCookie()
+        var uid = OnekeyService.cookieValue(onekeyCookie, key: "UID") ?? ""
+        if uid.isEmpty {
+            if let boot = BootstrapConfig.onekey?["cookie"] as? String {
+                onekeyCookie = boot
+                uid = OnekeyService.cookieValue(boot, key: "UID") ?? ""
+            }
+        }
+        if uid.isEmpty, let raw = try? Data(contentsOf: OnekeyService.importURL),
+           let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] {
+            let c = (j["cookie"] as? String) ?? ((j["onekey"] as? [String: Any])?["cookie"] as? String) ?? ""
+            uid = OnekeyService.cookieValue(c, key: "UID") ?? ""
+        }
+        guard !uid.isEmpty else { log("  领券中心：未找到 UID（需一键查 Cookie）。请重新抓包导入 HAR 或更新 CMCC_BOOTSTRAP"); return }
+        log("  领券中心：UID 已就绪")
         if let tpl = BootstrapConfig.onekey?["template"] as? [String: Any] {
             phone = tpl["tel"] as? String ?? ""
             province = tpl["prov"] as? String ?? province
