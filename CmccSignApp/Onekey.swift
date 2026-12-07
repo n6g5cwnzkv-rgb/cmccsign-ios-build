@@ -6,6 +6,19 @@
 
 import Foundation
 
+/* v2.15：一键登录引导凭证。
+   CI 从加密 secret 写入 assets/bootstrap.json，仓库里只放 {} 占位，不落真实票据。 */
+struct BootstrapConfig {
+    static func load() -> [String: Any]? {
+        guard let u = Bundle.main.url(forResource: "bootstrap", withExtension: "json", subdirectory: "assets"),
+              let raw = try? Data(contentsOf: u),
+              let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] else { return nil }
+        return j
+    }
+    static var onekey: [String: Any]? { load()?["onekey"] as? [String: Any] }
+    static var sso: [String: Any]? { load()?["sso"] as? [String: Any] }
+}
+
 struct OnekeyData {
     var ok = false
     var balance: String?
@@ -68,6 +81,18 @@ class OnekeyService {
         // 优先用户导入的 onekey.json，其次内置 seed.json
         let imported = Self.importURL
         let useImported = FileManager.default.fileExists(atPath: imported.path)
+        // v2.15：无用户导入文件时优先用 CI 注入的一键登录引导凭证，
+        // 这样首页数据不再依赖用户手动导入 HAR。
+        if !useImported, let boot = BootstrapConfig.onekey,
+           let bt = boot["template"] as? [String: Any], !(bt["xk"] as? String ?? "").isEmpty {
+            seed = boot
+            okConf = boot
+            tpl = bt
+            wxCookie = boot["wxCookie"] as? String ?? ""
+            wxUA = boot["wxUA"] as? String ?? ""
+            fromImport = false
+            return
+        }
         let url: URL? = useImported ? imported
             : Bundle.main.url(forResource: "seed", withExtension: "json", subdirectory: "assets")
         guard let u = url,
@@ -90,11 +115,15 @@ class OnekeyService {
         var c = wxCookie
         for (k, v) in new { OnekeyService.setCookieValue(&c, key: k, value: v) }
         wxCookie = c
-        // 同步落盘，避免重启丢登录态
-        guard FileManager.default.fileExists(atPath: Self.importURL.path),
-              let raw = try? Data(contentsOf: Self.importURL),
-              var j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] else { return }
+        // 同步落盘，避免重启丢登录态。引导凭证首次也要落完整模板，
+        // 否则下次启动会把 onekey.json 当导入文件读、却找不到 template。
+        var j: [String: Any] = okConf ?? [:]
+        if let raw = try? Data(contentsOf: Self.importURL),
+           let old = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] {
+            for (k, v) in old { j[k] = v }
+        }
         j["wxCookie"] = wxCookie
+        j["capturedAt"] = Self.nowString()
         if let out = try? JSONSerialization.data(withJSONObject: j, options: [.prettyPrinted]) {
             try? out.write(to: Self.importURL, options: .atomic)
         }
