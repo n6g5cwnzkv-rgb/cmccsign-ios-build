@@ -485,17 +485,26 @@ class VoucherService {
         return String(data: try unaes(two), encoding: .utf8) ?? ""
     }
 
-    private func hmacMD5(_ text: String) -> String {
+    private func md5Data(_ data: Data) -> [UInt8] {
         var digest = [UInt8](repeating: 0, count: Int(CC_MD5_DIGEST_LENGTH))
-        let empty: [UInt8] = [0] // keyLen 传 0，指针非 nil 以兼容 CommonCrypto
-        let data = Array(text.utf8)
-        _ = empty.withUnsafeBytes { kp in
-            data.withUnsafeBytes { dp in
-                CCHmac(CCHmacAlgorithm(kCCHmacAlgorithmHMACMD5), kp.baseAddress, 0,
-                       dp.baseAddress, data.count, &digest)
-            }
+        _ = data.withUnsafeBytes { buf in
+            CC_MD5(buf.baseAddress, CC_LONG(data.count), &digest)
         }
-        return digest.map { String(format: "%02x", $0) }.joined()
+        return digest
+    }
+
+    /// appsso2.js: HMAC-MD5(key="", SALT+UID+SALT)。空密钥即 64 字节零填充，
+    /// 直接手算 ipad/opad，避开 CommonCrypto 不同 SDK 的 CCHmac 常量名差异。
+    private func hmacMD5(_ text: String) -> String {
+        let zero = [UInt8](repeating: 0, count: 64)
+        let ipad = zero.map { $0 ^ 0x36 }
+        let opad = zero.map { $0 ^ 0x5c }
+        var inner = Data(ipad)
+        inner.append(Data(text.utf8))
+        let innerDigest = md5Data(inner)
+        var outer = Data(opad)
+        outer.append(Data(innerDigest))
+        return md5Data(outer).map { String(format: "%02x", $0) }.joined()
     }
 
     // MARK: - HTTP
