@@ -78,24 +78,39 @@ class OnekeyService {
     }
 
     func loadSeed() {
-        // 优先用户导入的 onekey.json，其次内置 seed.json
+        // v2.17 关键修复：历史版本(v2.9~v2.14)用户手动导入的 onekey.json 会残留在沙盒，
+        // 旧模板/cookie 早已失效却一直被优先读取，导致首页数据始终为空。
+        // 现在只要 CI 注入的引导凭证有效，就优先用它；只有 wxCookie 继承沙盒里
+        // 被 SSO 换票刷新过的最新值，保证一键查与登录态都 fresh。
         let imported = Self.importURL
-        let useImported = FileManager.default.fileExists(atPath: imported.path)
-        // v2.15：无用户导入文件时优先用 CI 注入的一键登录引导凭证，
-        // 这样首页数据不再依赖用户手动导入 HAR。
-        if !useImported, let boot = BootstrapConfig.onekey,
+        var importedConf: [String: Any]? = nil
+        if FileManager.default.fileExists(atPath: imported.path),
+           let raw = try? Data(contentsOf: imported),
+           let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] {
+            importedConf = j["onekey"] as? [String: Any] ?? j
+        }
+        if let boot = BootstrapConfig.onekey,
            let bt = boot["template"] as? [String: Any], !(bt["xk"] as? String ?? "").isEmpty {
             seed = boot
             okConf = boot
             tpl = bt
-            wxCookie = boot["wxCookie"] as? String ?? ""
-            wxUA = boot["wxUA"] as? String ?? ""
+            // wxCookie 优先用沙盒里 SSO 换票后写回的最新值
+            wxCookie = (importedConf?["wxCookie"] as? String ?? boot["wxCookie"] as? String ?? "")
+            wxUA = (importedConf?["wxUA"] as? String ?? boot["wxUA"] as? String ?? "")
             fromImport = false
             return
         }
-        let url: URL? = useImported ? imported
-            : Bundle.main.url(forResource: "seed", withExtension: "json", subdirectory: "assets")
-        guard let u = url,
+        // 无有效引导凭证：回退用户导入文件 / 内置 seed.json
+        if let conf = importedConf {
+            seed = conf
+            okConf = conf
+            tpl = conf["template"] as? [String: Any]
+            wxCookie = conf["wxCookie"] as? String ?? ""
+            wxUA = conf["wxUA"] as? String ?? ""
+            fromImport = hasTemplate()
+            return
+        }
+        guard let u = Bundle.main.url(forResource: "seed", withExtension: "json", subdirectory: "assets"),
               let raw = try? Data(contentsOf: u),
               let j = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] else { return }
         seed = j
@@ -104,8 +119,8 @@ class OnekeyService {
         tpl = conf["template"] as? [String: Any]
         wxCookie = conf["wxCookie"] as? String ?? ""
         wxUA = conf["wxUA"] as? String ?? ""
-        // 只有有效模板才算就绪（脱敏模板 xk 为空 → 视为未配置）
-        fromImport = useImported && hasTemplate()
+        // 内置 seed.json 是脱敏占位（xk 为空），不算用户导入
+        fromImport = false
     }
 
     func reload() { loadSeed() }
