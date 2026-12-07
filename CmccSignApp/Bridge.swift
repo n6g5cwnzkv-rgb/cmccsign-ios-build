@@ -16,6 +16,10 @@ class Bridge: NSObject, WKScriptMessageHandler {
     private var engine: AutoEngine?
 
     // ===== v2.16：像官方 APP 一样自动续期 =====
+    /// v2.18：保险库落盘（coc3_ticket / state / cookie），Documents 沙盒不上传
+    static let vaultURL: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        .appendingPathComponent("vault.json")
+
     private static let renewInterval: TimeInterval = 30 * 60
     private var renewTimer: Timer?
     private var renewStarted = false
@@ -30,8 +34,13 @@ class Bridge: NSObject, WKScriptMessageHandler {
         super.init()
         // SSOService 读取当前 wxCookie 用（super.init 后才能捕获 self）
         OnekeyAuth.currentCookieBlock = { [weak self] in self?.onekey.authCookie() ?? "" }
-        // AI豆苗：从 SSO 长期凭证取 ticket（appSessionToken 即 JSESSIONID 登录串）
-        SeedAuth.ticketBlock = { [weak self] in self?.sso.ticket() ?? "" }
+        // AI豆苗：优先保险库里用户导入的 coc3_ticket，回退 SSO 长期凭证的 JSESSIONID 串
+        SeedAuth.ticketBlock = { [weak self] in
+            if let raw = try? Data(contentsOf: Bridge.vaultURL),
+               let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any],
+               let t = j["coc3_ticket"] as? String, !t.isEmpty { return t }
+            return self?.sso.ticket() ?? ""
+        }
         sso.onLog = { [weak self] line in
             self?.emit("window.__onLog&&window.__onLog(" + JSONObject.quote(line) + ")")
         }
@@ -108,6 +117,20 @@ class Bridge: NSObject, WKScriptMessageHandler {
                 else { self.withEngine({ $0.keepalive() }, done: nil) }
                 self.emit("window.__onLoginDone&&window.__onLoginDone()")
             }
+        case "saveCredential":
+            // v2.18：H5「保险库」的 coc3_ticket 真落盘（此前 shim 是空壳，导致豆苗只能用过期的 SSO ticket）
+            if let a = body["arg"] as? [String: Any],
+               let coc3 = a["coc3"] as? String, !coc3.isEmpty {
+                let u = Self.vaultURL
+                var j: [String: Any] = (try? JSONSerialization.jsonObject(with: Data(contentsOf: u))) as? [String: Any] ?? [:]
+                j["coc3_ticket"] = coc3
+                if let d = try? JSONSerialization.data(withJSONObject: j, options: [.prettyPrinted]) {
+                    try? d.write(to: u, options: .atomic)
+                    SeedAuth.ticketBlock = { coc3 }
+                    emit("window.__onLog&&window.__onLog('[保险库] AI豆苗 ticket 已更新')")
+                }
+            }
+            emit("window.__onImportDone&&window.__onImportDone()")
         case "seedRefresh":
             withEngine({ $0.seedRefresh() }, done: "__onOverviewDone")
         case "ssoHarImport":
