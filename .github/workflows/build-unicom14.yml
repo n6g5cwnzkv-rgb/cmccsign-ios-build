@@ -1,0 +1,161 @@
+name: Build IPA
+
+on:
+  # v2.19：改由单次手动 dispatch，避免 Contents API 逐文件 PUT 触发一串重复构建
+  workflow_dispatch:
+
+env:
+  PROJECT: unicom/UnicomSignApp.xcodeproj
+  SCHEME: UnicomSignApp
+  CONFIG: Release
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 45
+    env:
+      BOOTSTRAP_JSON: ${{ secrets.UNICOM_BOOTSTRAP }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore binary assets
+        run: |
+          set -euo pipefail
+          while IFS= read -r b64; do
+            [ -z "$b64" ] && continue
+            target="${b64%.b64}"
+            mkdir -p "$(dirname "$target")"
+            base64 -D < "$b64" > "$target"
+            echo "restored $target"
+          done < <(find . -name '*.b64' -type f)
+
+      - name: Inject one-click login bootstrap
+        run: |
+          set -euo pipefail
+          mkdir -p unicom/UnicomSignApp/assets
+          if [ -n "$BOOTSTRAP_JSON" ]; then
+            printf '%s' "$BOOTSTRAP_JSON" > unicom/UnicomSignApp/assets/bootstrap.json
+            echo "one-click login bootstrap injected"
+          else
+            printf '{}' > unicom/UnicomSignApp/assets/bootstrap.json
+            echo "WARNING: no bootstrap secret; one-click login disabled"
+          fi
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: 'latest-stable'
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      # ===== 检测是否配置了证书（secrets 不能在 if 中直接引用，必须通过 env 传递）=====
+      - name: Detect signing
+        id: detect
+        env:
+          P12_B64: ${{ secrets.IOS_P12_BASE64 }}
+          PROV_B64: ${{ secrets.IOS_PROVISION_BASE64 }}
+        run: |
+          if [ -n "$P12_B64" ] && [ -n "$PROV_B64" ]; then
+            echo "has_signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_signing=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # ===== 有证书：导入 p12 + 描述文件，走签名模式 =====
+      - name: Import signing assets
+        id: sign
+        if: steps.detect.outputs.has_signing == 'true'
+        env:
+          P12_B64: ${{ secrets.IOS_P12_BASE64 }}
+          P12_PWD: ${{ secrets.IOS_P12_PASSWORD }}
+          PROV_B64: ${{ secrets.IOS_PROVISION_BASE64 }}
+          KC_PWD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KC="$RUNNER_TEMP/unicom.keychain-db"
+          KC_PASS="${KC_PWD:-unicom-ci}"
+          security create-keychain -p "$KC_PASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KC_PASS" "$KC"
+          echo "$P12_B64" | base64 -D > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$P12_PWD" -A -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          PP_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$PP_DIR"
+          echo "$PROV_B64" | base64 -D > "$PP_DIR/unicom.mobileprovision"
+          echo "has_signing=true" >> "$GITHUB_OUTPUT"
+
+      - name: Archive (signed)
+        if: steps.detect.outputs.has_signing == 'true'
+        env:
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+          BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
+        run: |
+          set -euo pipefail
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration "$CONFIG" \
+            -sdk iphoneos -archivePath "$RUNNER_TEMP/unicom.xcarchive" \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$TEAM" \
+            PRODUCT_BUNDLE_IDENTIFIER="${BUNDLE_ID:-com.example.unicomsign}" \
+            archive
+
+      - name: Export signed IPA
+        if: steps.detect.outputs.has_signing == 'true'
+        env:
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>development</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>compileBitcode</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/unicom.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export"
+          cp "$RUNNER_TEMP/export/UnicomSignApp.ipa" "$GITHUB_WORKSPACE/UnicomSignApp-signed.ipa"
+
+      # ===== 无证书：出 unsigned IPA，交给本地自签 =====
+      - name: Archive (unsigned / ad-hoc)
+        if: steps.detect.outputs.has_signing != 'true'
+        run: |
+          set -euo pipefail
+          # iOS 26+ SDK 不允许 ad-hoc 签名；改为完全禁用签名，
+          # 产出的 .app 由本地 Sideloadly / AltStore 重签安装
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration "$CONFIG" \
+            -sdk iphoneos -archivePath "$RUNNER_TEMP/unicom.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            archive
+
+      - name: Pack unsigned IPA
+        if: steps.detect.outputs.has_signing != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf Payload && mkdir -p Payload
+          cp -R "$RUNNER_TEMP/unicom.xcarchive/Products/Applications/UnicomSignApp.app" Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload UnicomSignApp-unsigned.ipa
+
+      - name: Verify IPA
+        run: |
+          set -euo pipefail
+          IPA=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.ipa' | head -1)
+          test -n "$IPA"
+          unzip -l "$IPA" | head -20
+          echo "IPA=$IPA"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: UnicomSignApp-IPA
+          path: ./*.ipa
+          if-no-files-found: error
+          retention-days: 30
