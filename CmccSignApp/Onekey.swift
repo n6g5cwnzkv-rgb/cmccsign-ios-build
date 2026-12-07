@@ -248,6 +248,26 @@ class OnekeyService {
             if !foundWxCookie.isEmpty { break }
         }
 
+        /* v2.21：扫 autoLogin 密文信封（client.app.coc.10086.cn，独立 AES 密钥）
+           用于会话 410000 时真机现签。必须保存它自己的明文模板，不能复用 login 的。 */
+        var foundAutoLoginPlain = ""
+        var foundAutoLoginURL = ""
+        if let lnAES = try? AES128CBC(key: Self.lnReqKey, iv: Self.lnIV) {
+            for e in entries {
+                let req = e["request"] as? [String: Any] ?? [:]
+                let url = req["url"] as? String ?? ""
+                guard url.contains("client.app.coc.10086.cn"), url.contains("/autoLogin") else { continue }
+                guard let body = ((req["postData"] as? [String: Any])?["text"] as? String), !body.isEmpty,
+                      let cipher = Data(base64Encoded: body),
+                      let plain = try? lnAES.decrypt(cipher),
+                      let t = (try? JSONSerialization.jsonObject(with: plain)) as? [String: Any],
+                      !(t["xk"] as? String ?? "").isEmpty else { continue }
+                foundAutoLoginPlain = String(data: plain, encoding: .utf8) ?? ""
+                foundAutoLoginURL = "https://client.app.coc.10086.cn/biz-orange/LN/uamonekeylogin/autoLogin"
+                break
+            }
+        }
+
         // ① 再扫 clientaccess 密文 → template
         var foundTpl: [String: Any]?
         var onekeyCookie = ""
@@ -303,6 +323,10 @@ class OnekeyService {
             conf["wxCookie"] = foundWxCookie
             conf["wxUA"] = foundWxUA.isEmpty ? AutoEngine.ua : foundWxUA
         }
+        if !foundAutoLoginPlain.isEmpty {
+            conf["autoLogin"] = ["url": foundAutoLoginURL, "plain": foundAutoLoginPlain,
+                                 "capturedAt": Self.nowString()]
+        }
         guard let out = try? JSONSerialization.data(withJSONObject: conf, options: [.prettyPrinted]) else {
             return (false, "凭证写入失败")
         }
@@ -316,6 +340,7 @@ class OnekeyService {
             parts.append("一键查 \(masked)")
         }
         parts.append(foundWxCookie.isEmpty ? "登录态缺失" : "登录态已就绪(\(foundWxCookie.split(separator: ";").count)段)")
+        parts.append(foundAutoLoginPlain.isEmpty ? "续期信封缺失" : "续期信封已就绪")
         return (true, parts.joined(separator: " · "))
     }
 
@@ -359,6 +384,9 @@ class OnekeyService {
         if !wxUA.isEmpty { return wxUA }
         return okConf?["ua"] as? String
     }
+    /// v2.21：一键查（clientaccess）专用 Cookie，含 UID。
+    /// authCookie() 优先返回 wxCookie（wx.10086.cn 域，无 UID），领券取 UID 必须走这里。
+    func onekeyCookie() -> String { okConf?["cookie"] as? String ?? "" }
     func hasWxLogin() -> Bool {
         return wxCookie.contains("qwhd_center_router") && wxCookie.contains("QWHD_SESSION_TOKEN")
     }
@@ -445,7 +473,14 @@ class OnekeyService {
             throw NSError(domain: "onekey", code: -2,
                           userInfo: [NSLocalizedDescriptionKey: "自动登录信封 xk 缺失"])
         }
-        guard let url = URL(string: autoLoginURL) else { throw CryptoError.invalidKey }
+        /* v2.21 关键修复：HAR 实证 autoLogin 走 uamonekeylogin 路径；
+           x-sign 用「随机占位 JSESSIONID」拼串，且 Cookie 头必须存在（否则 950102）。
+           旧版用 uamrandcodelogin + 字面量 null + 无 Cookie 头 → 真机现签必失败。 */
+        if autoLoginURL.contains("uamrandcodelogin") || autoLoginURL.contains("/login") {
+            autoLoginURL = "https://client.app.coc.10086.cn/biz-orange/LN/uamonekeylogin/autoLogin"
+        }
+        let finalURL = autoLoginURL
+        guard let url = URL(string: finalURL) else { throw CryptoError.invalidKey }
         let path = url.path
         let ts = String(Int(Date().timeIntervalSince1970 * 1000))
         let nonce = String(format: "%08d", Int.random(in: 0..<100_000_000))
@@ -454,17 +489,20 @@ class OnekeyService {
         let token = tokenData.base64EncodedString()
         let bodyData = try AES128CBC(key: Self.lnReqKey, iv: Self.lnIV)
             .encrypt(autoLoginPlain.data(using: .utf8)!)
+        let placeholder = UUID().uuidString
         let headers: [String: String] = [
             "x-qen": "14",
             "Accept": "*/*",
             "Content-Type": "application/Json",
-            "User-Agent": "ChinaMobile/12.5.5 (iPhone; iOS 26.1; Scale/3.00)",
+            "Accept-Encoding": "deflate",
+            "User-Agent": "ChinaMobile/12.5.5 (iPhone; iOS 26.7.1; Scale/3.00)",
             "x-time": ts,
             "x-nonce": nonce,
-            "xs": md5Hex("\(autoLoginURL)_\(autoLoginPlain)_\(Self.salt)"),
+            "xs": md5Hex("\(finalURL)_\(autoLoginPlain)_\(Self.salt)"),
             "x-token": token,
-            // 活跃项目实证：autoLogin 用字面量 null 作 JSESSIONID 占位，服务端接受
-            "x-sign": md5Hex("\(token)_\(ts)_\(nonce)_null")
+            /* v2.21：x-sign 用占位 JSESSIONID 值；HAR 向量验证 x-token/xs/x-sign 三项全匹配 */
+            "x-sign": md5Hex("\(token)_\(ts)_\(nonce)_\(placeholder)"),
+            "Cookie": "JSESSIONID=\(placeholder); UID=placeholder"
         ]
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -489,16 +527,30 @@ class OnekeyService {
                           userInfo: [NSLocalizedDescriptionKey: "自动登录 \(code) \(desc)".trimmingCharacters(in: .whitespaces)])
         }
         let setCookie = http.value(forHTTPHeaderField: "Set-Cookie") ?? ""
+        /* v2.21：拼出完整 JSESSIONID 串（含 Comment/Path/HTTPOnly/ticketID/Secure），
+           userLoginV2 的 ticket 就是这种完整串，缺字段会 40006。 */
         var parts: [String] = []
-        for name in ["JSESSIONID", "UID", "ticketID"] {
-            if let v = Self.cookieValue(setCookie, key: name) { parts.append("\(name)=\(v)") }
+        for name in ["JSESSIONID", "UID", "Comment", "Path", "HTTPOnly", "ticketID", "Secure"] {
+            if let v = Self.cookieValue(setCookie, key: name) {
+                parts.append(v.isEmpty ? name : "\(name)=\(v)")
+            }
         }
-        guard !parts.isEmpty else {
+        guard parts.contains(where: { $0.hasPrefix("JSESSIONID=") }) else {
             throw NSError(domain: "onekey", code: -4,
-                          userInfo: [NSLocalizedDescriptionKey: "自动登录未下发会话 Cookie"])
+                          userInfo: [NSLocalizedDescriptionKey: "自动登录未下发 JSESSIONID"])
         }
         let newCookie = parts.joined(separator: "; ")
         okConf?["cookie"] = newCookie
+        /* v2.21：现签成功后把完整票据串写进 vault.coc3_ticket，
+           AI豆苗/幸运三日签的 SeedAuth.ticket 立即可用，不再 40006。 */
+        if let vault = try? Data(contentsOf: Bridge.vaultURL),
+           var vj = (try? JSONSerialization.jsonObject(with: vault)) as? [String: Any] {
+            vj["coc3_ticket"] = newCookie
+            vj["ticketSource"] = "autoLogin"
+            if let out = try? JSONSerialization.data(withJSONObject: vj, options: [.prettyPrinted]) {
+                try? out.write(to: Bridge.vaultURL, options: .atomic)
+            }
+        }
         // 落盘，重启后仍可沿用新会话；autoLogin 信封从 bootstrap 继承
         var saved: [String: Any] = okConf ?? [:]
         saved["capturedAt"] = Self.nowString()
