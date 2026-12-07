@@ -72,6 +72,10 @@ class OnekeyService {
        必须分开存。wxCookie 只从 HAR 里 wx 签到接口(qwhdhub api mark)请求提取。 */
     private var wxCookie = ""
     private var wxUA = ""
+    /* v2.19：一键查 JSESSIONID 过期（retCode 410000）时，用 autoLogin 信封现签新会话。
+       信封由 CI 引导凭证注入，明文原样保存——网关签名 xs 会对它做哈希。 */
+    private var autoLoginPlain = ""
+    private var autoLoginURL = "https://client.app.coc.10086.cn/biz-orange/LN/uamrandcodelogin/autoLogin"
 
     /// 用户导入的凭证落盘位置（App 沙盒 Documents，不上传）
     static var importURL: URL {
@@ -103,6 +107,7 @@ class OnekeyService {
             // wxCookie 优先用沙盒里 SSO 换票后写回的最新值
             wxCookie = (importedConf?["wxCookie"] as? String ?? boot["wxCookie"] as? String ?? "")
             wxUA = (importedConf?["wxUA"] as? String ?? boot["wxUA"] as? String ?? "")
+            applyAutoLogin(boot["autoLogin"] as? [String: Any])
             fromImport = false
             return
         }
@@ -113,6 +118,7 @@ class OnekeyService {
             tpl = conf["template"] as? [String: Any]
             wxCookie = conf["wxCookie"] as? String ?? ""
             wxUA = conf["wxUA"] as? String ?? ""
+            applyAutoLogin(conf["autoLogin"] as? [String: Any])
             fromImport = hasTemplate()
             return
         }
@@ -127,6 +133,12 @@ class OnekeyService {
         wxUA = conf["wxUA"] as? String ?? ""
         // 内置 seed.json 是脱敏占位（xk 为空），不算用户导入
         fromImport = false
+    }
+
+    private func applyAutoLogin(_ conf: [String: Any]?) {
+        guard let c = conf else { return }
+        if let p = c["plain"] as? String, !p.isEmpty { autoLoginPlain = p }
+        if let u = c["url"] as? String, !u.isEmpty { autoLoginURL = u }
     }
 
     func reload() { loadSeed() }
@@ -155,6 +167,19 @@ class OnekeyService {
         var out = parts.filter { !$0.hasPrefix(key + "=") }
         out.insert("\(key)=\(value)", at: 0)
         cookie = out.joined(separator: "; ")
+    }
+
+    /// 从 Set-Cookie / Cookie 串里取指定键值（v2.19 autoLogin 现签会话用）
+    static func cookieValue(_ cookie: String, key: String) -> String? {
+        for seg in cookie.components(separatedBy: ";") {
+            let p = seg.trimmingCharacters(in: .whitespaces)
+            if p.hasPrefix(key + "=") {
+                let v = String(p.dropFirst(key.count + 1))
+                    .components(separatedBy: ",").first ?? ""
+                if !v.isEmpty { return v }
+            }
+        }
+        return nil
     }
 
     /// 直接载入 onekey.json / seed.json 文本
@@ -352,6 +377,10 @@ class OnekeyService {
     private static let tokKey = "bAIgvwAuA4tbDr9d"
     private static let iv = "9791027341711819"
     private static let salt = "Leadeon/SecurityOrganization"
+    /* v2.19：client.app.coc.10086.cn 的 autoLogin 信封有独立 AES 密钥 */
+    private static let lnReqKey = "tVkdaRWRY0ZkV1Vr"
+    private static let lnRespKey = "RYV0hCV1lV25KYVJ"
+    private static let lnIV = "VjFSQ1ZtVkQxRTlQ"
 
     func aes(req: Bool) throws -> AES128CBC {
         let key = req ? Self.reqKey : Self.respKey
@@ -401,7 +430,81 @@ class OnekeyService {
         return parts.joined(separator: "; ")
     }
 
-    private func call(path: String) throws -> [String: Any] {
+    /// v2.19：一键查会话 410000 时，用 autoLogin 信封现签一张新 JSESSIONID。
+    /// 算法对齐活跃项目 margrop/ha-china-mobile 与 mli84/cmcc-auto-checkin。
+    private func refreshSession() throws {
+        guard !autoLoginPlain.isEmpty else {
+            throw NSError(domain: "onekey", code: -2,
+                          userInfo: [NSLocalizedDescriptionKey: "自动登录信封缺失，请更新 CMCC_BOOTSTRAP"])
+        }
+        guard let xkObj = (try? JSONSerialization.jsonObject(with: autoLoginPlain.data(using: .utf8)!)) as? [String: Any],
+              let xk = xkObj["xk"] as? String, !xk.isEmpty else {
+            throw NSError(domain: "onekey", code: -2,
+                          userInfo: [NSLocalizedDescriptionKey: "自动登录信封 xk 缺失"])
+        }
+        guard let url = URL(string: autoLoginURL) else { throw CryptoError.invalidKey }
+        let path = url.path
+        let ts = String(Int(Date().timeIntervalSince1970 * 1000))
+        let nonce = String(format: "%08d", Int.random(in: 0..<100_000_000))
+        let tokenData = try AES128CBC(key: Self.tokKey, iv: Self.iv)
+            .encrypt("\(xk)_\(path)_\(ts)_\(nonce)".data(using: .utf8)!)
+        let token = tokenData.base64EncodedString()
+        let bodyData = try AES128CBC(key: Self.lnReqKey, iv: Self.lnIV)
+            .encrypt(autoLoginPlain.data(using: .utf8)!)
+        let headers: [String: String] = [
+            "x-qen": "14",
+            "Accept": "*/*",
+            "Content-Type": "application/Json",
+            "User-Agent": "ChinaMobile/12.5.5 (iPhone; iOS 26.1; Scale/3.00)",
+            "x-time": ts,
+            "x-nonce": nonce,
+            "xs": md5Hex("\(autoLoginURL)_\(autoLoginPlain)_\(Self.salt)"),
+            "x-token": token,
+            // 活跃项目实证：autoLogin 用字面量 null 作 JSESSIONID 占位，服务端接受
+            "x-sign": md5Hex("\(token)_\(ts)_\(nonce)_null")
+        ]
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.httpBody = bodyData.base64EncodedString().data(using: .utf8)
+        for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
+        let (data, resp) = try URLSession.shared.synchronousDataTask(with: req)
+        guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
+            throw NSError(domain: "onekey", code: -1,
+                          userInfo: [NSLocalizedDescriptionKey: "自动登录 HTTP \((resp as? HTTPURLResponse)?.statusCode ?? 0)"])
+        }
+        var cipher = Data(base64Encoded: data)
+        if cipher == nil || cipher!.count % 16 != 0 { cipher = data }
+        guard let c = cipher, let plain = try? AES128CBC(key: Self.lnRespKey, iv: Self.lnIV).decrypt(c),
+              let obj = (try? JSONSerialization.jsonObject(with: plain)) as? [String: Any] else {
+            throw NSError(domain: "onekey", code: -1,
+                          userInfo: [NSLocalizedDescriptionKey: "自动登录响应无法解密"])
+        }
+        let code = String(describing: obj["retCode"] ?? "")
+        guard code == "000000" else {
+            let desc = String(describing: obj["retDesc"] ?? "")
+            throw NSError(domain: "onekey", code: -3,
+                          userInfo: [NSLocalizedDescriptionKey: "自动登录 \(code) \(desc)".trimmingCharacters(in: .whitespaces)])
+        }
+        let setCookie = http.value(forHTTPHeaderField: "Set-Cookie") ?? ""
+        var parts: [String] = []
+        for name in ["JSESSIONID", "UID", "ticketID"] {
+            if let v = Self.cookieValue(setCookie, key: name) { parts.append("\(name)=\(v)") }
+        }
+        guard !parts.isEmpty else {
+            throw NSError(domain: "onekey", code: -4,
+                          userInfo: [NSLocalizedDescriptionKey: "自动登录未下发会话 Cookie"])
+        }
+        let newCookie = parts.joined(separator: "; ")
+        okConf?["cookie"] = newCookie
+        // 落盘，重启后仍可沿用新会话；autoLogin 信封从 bootstrap 继承
+        var saved: [String: Any] = okConf ?? [:]
+        saved["capturedAt"] = Self.nowString()
+        if let raw = try? JSONSerialization.data(withJSONObject: saved, options: [.prettyPrinted]) {
+            try? raw.write(to: Self.importURL, options: .atomic)
+        }
+    }
+
+    private func call(path: String, retried: Bool = false) throws -> [String: Any] {
         guard let t = tpl else { throw CryptoError.invalidKey }
         let plainData = try JSONSerialization.data(withJSONObject: t, options: [])
         guard let plain = String(data: plainData, encoding: .utf8) else { throw CryptoError.invalidKey }
@@ -426,6 +529,18 @@ class OnekeyService {
         let dec = try aes(req: false).decrypt(c)
         guard let obj = try? JSONSerialization.jsonObject(with: dec) as? [String: Any] else {
             throw CryptoError.cryptoFailed
+        }
+        let code = String(describing: obj["retCode"] ?? "")
+        /* v2.19：410000 = 一键查会话过期。旧版把 rspBody 空对象当成功 → 首页报「未返回可用数据」。
+           现在自动现签新会话并重试一次。 */
+        if code == "410000" && !retried {
+            try refreshSession()
+            return try call(path: path, retried: true)
+        }
+        if !code.isEmpty && code != "000000" {
+            let desc = String(describing: obj["retDesc"] ?? "")
+            throw NSError(domain: "onekey", code: -5,
+                          userInfo: [NSLocalizedDescriptionKey: "\(code) \(desc)".trimmingCharacters(in: .whitespaces)])
         }
         return obj
     }
