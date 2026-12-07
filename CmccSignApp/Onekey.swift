@@ -690,8 +690,10 @@ class OnekeyService {
                     let type = num(g["flowtype"])
                     let total = num(g["flowSumNum"])
                     let used = num(g["flowUsdNum"])
-                    /* unit=03 是 KB；H5 以 GB 展示，必须除 1024²。旧代码只除 1024 → 数值放大 1024 倍。 */
-                    let div = (g["unit"] as? String ?? "") == "03" ? 1024.0 * 1024.0 : 1.0
+                    /* v2.23：unit=03 是 MB 不是 KB。GitHub 样本 flowUsdNum=46598.76、
+                       usedtotal=45.51 交叉验证：46598.76/1024=45.51 GB。v2.18 除 1024²
+                       把流量缩小了 1024 倍（49.39GB 显示成 0.05GB）。 */
+                    let div = (g["unit"] as? String ?? "") == "03" ? 1024.0 : 1.0
                     if type == 0 { out.ft = fmt(total / div); out.fu = fmt(used / div) }
                     else if type == 1 { out.dt = fmt(total / div); out.du = fmt(used / div) }
                 }
