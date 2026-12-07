@@ -165,7 +165,7 @@ class Bridge: NSObject, WKScriptMessageHandler {
         let d = onekey.fetch()
         if !d.ok && d.errors.isEmpty {
             var e = d
-            e.errors = ["一键查未返回数据：请检查内置凭证是否过期（更新 CMCC_BOOTSTRAP secret）"]
+            e.errors = ["一键查未返回数据：会话现签失败或凭证过期，请更新 CMCC_BOOTSTRAP secret"]
             emit("window.__onLog&&window.__onLog(" + JSONObject.quote("[ONEKEY] " + e.json()) + ")")
         } else {
             emit("window.__onLog&&window.__onLog(" + JSONObject.quote("[ONEKEY] " + d.json()) + ")")
