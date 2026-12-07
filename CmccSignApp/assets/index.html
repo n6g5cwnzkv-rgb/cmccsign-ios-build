@@ -917,11 +917,11 @@
         自动续期 / 启动时显示票据状态（每 30 分钟滑动续期）</label>
       <div class="actions">
         <button class="primary" onclick="onekeyRefresh()">⚡ 一键查直连</button>
-        <button class="blueb" onclick="ssoRefresh()">↻ 一键登录/续期</button>
+        <button class="blueb" onclick="ssoRefresh()">↻ 一键登录（免抓包）</button>
         <button class="ghost" onclick="relogin()">刷新票据</button>
         <button class="ghost" onclick="onekeyHar()">✦ 更新查模板</button>
       </div>
-      <div class="tiny" style="margin-top:6px">抓一次含 SSO 登录的 HAR 导入后即可长期自动续期，无需反复抓包。</div>
+      <div class="tiny" style="margin-top:6px">已内置一键登录凭证：点上面按钮自动换票并刷新首页，无需导入抓包。</div>
       <div class="actions" style="margin-top:6px">
         <button class="ghost" onclick="keepalive()">⟳ 立即保活</button>
       </div>
@@ -1604,7 +1604,7 @@ function renderOnekeyStatus(){
     var w = JSON.parse(CMCC.onekeyStatus() || "{}");
     el.textContent = w.has
       ? ("已就绪 · " + (w.fromImport ? "HAR 导入模板" : "内置种子模板"))
-      : "未配置（导入一次 HAR 即可）";
+      : "未配置（点一键登录）";
   } catch(e){ el.textContent = "--"; }
 }
 window.__onOnekeyDone = function(){
@@ -1870,7 +1870,7 @@ function stopRun(){ try { CMCC.stop(); logLine("[已请求停止] 当前项跑�
 function ssoRefresh(){
   if (G.running){ toast("上一轮还在跑"); return; }
   try { CMCC.ssoRefresh(); } catch(e){ toast("桥接失败：" + e); return; }
-  toast("正在自动换票（无需抓包）…");
+  toast("正在一键登录并刷新首页…");
   switchView('func');
 }
 function relogin(){
