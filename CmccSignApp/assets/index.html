@@ -991,8 +991,9 @@
       <textarea id="f_cookie" placeholder="QWHD_SESSION_TOKEN=...; qwhd_center_router=...; yx=..."></textarea>
       <label>state.json（SSO 重登参数）</label>
       <textarea id="f_state" placeholder='{"login":{"actUrl":"...","appSessionToken":"...","jwtToken":"..."}}'></textarea>
-      <label>coc3_ticket（AI豆苗 · 抓包 client.app.coc.10086.cn 整段 Cookie 头）</label>
-      <textarea id="f_coc3" placeholder="填写即视为授权 AI豆苗执行消耗型写操作；留空自动跳过"></textarea>
+      <label>coc3_ticket（AI豆苗 · 含 dev.coc.10086.cn/userLoginV2 的 HAR 里取 ticket 字段整串）</label>
+      <textarea id="f_coc3" placeholder="留空则用 SSO 票据；豆苗提示「ticket 已过期」时抓一次 HAR 粘贴这里即可"></textarea>
+      <div class="tiny" style="margin-top:4px">v2.18：此字段真落盘并优先使用；付费/关注/助力类任务自动跳过。</div>
       <div class="actions">
         <button class="primary" onclick="saveVault()">加密保存到本机</button>
         <button onclick="importFile()">📂 导入 HAR / cookie.txt</button>
