@@ -863,7 +863,7 @@
         <button id="btnCheck" onclick="run(true)">○ 仅查询</button>
         <button class="danger" onclick="stopRun()">■ 停止</button>
       </div>
-      <div class="tiny" style="margin-top:8px">v2.19 新增：幸运三日签（未签才签，不抽奖）、领券中心（只领免费无门槛券，付费/首充/助力自动跳过）。真实执行会弹出本机二次确认；仅查询为只读。</div>
+      <div class="tiny" style="margin-top:8px">v2.20 新增：游戏中心打卡（先查状态，未签才签）、限时券查询（只读）；保留幸运三日签与领券中心（只领免费无门槛券）。真实执行会弹出本机二次确认；凭证过期请重新抓包导入 HAR。</div>
     </div>
 
     <div class="glass tint">
@@ -1092,10 +1092,12 @@ var DEFAULT_TASKS = [
   {id:"seed",      label:"AI豆苗"},
   {id:"lucky",     label:"幸运三日签"},
   {id:"voucher",   label:"领券中心"},
+  {id:"game",      label:"游戏中心打卡"},
+  {id:"seckill",   label:"限时券查询"},
   {id:"keepalive", label:"票据保活"},
   {id:"probe",     label:"只读体检"}
 ];
-var DEFAULT_ON = {sign:1, tasks:1, wed:1, gold:1, seed:1, lucky:1, voucher:1};
+var DEFAULT_ON = {sign:1, tasks:1, wed:1, gold:1, seed:1, lucky:1, voucher:1, game:1, seckill:1};
 
 /* v1.9：不再预置任何示例数字。所有字段为空，等待官方真实数据回填。 */
 var EMPTY_DATA = {
