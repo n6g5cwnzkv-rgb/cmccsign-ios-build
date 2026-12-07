@@ -107,12 +107,21 @@ class Bridge: NSObject, WKScriptMessageHandler {
             }
         case "ssoRefresh":
             ssoRefreshThen { [weak self] ok in
-                self?.emit("window.__onLog&&window.__onLog('[续期] " + (ok ? "自动换票成功" : "自动换票失败，需重新导入 SSO HAR") + "')")
-                self?.emit("window.__onLoginDone&&window.__onLoginDone()")
+                guard let self = self else { return }
+                self.emit("window.__onLog&&window.__onLog(" + JSONObject.quote("[一键登录] " + (ok ? "登录状态已就绪，正在刷新首页数据" : "换票失败，请检查网络或重新导入 HAR")) + ")")
+                if ok { self.publishHomeData() }
+                self.emit("window.__onLoginDone&&window.__onLoginDone()")
             }
         default:
             break
         }
+    }
+
+    /// 一键登录后立即重拉首页真值，H5 通过 [ONEKEY] 日志解析并渲染
+    private func publishHomeData() {
+        let d = onekey.fetch()
+        emit("window.__onLog&&window.__onLog(" + JSONObject.quote("[ONEKEY] " + d.json()) + ")")
+        emit("window.__onOnekeyDone&&window.__onOnekeyDone()")
     }
 
     /// SSO 动态换票：成功后把新 cookie 写回 onekey 的 wxCookie
