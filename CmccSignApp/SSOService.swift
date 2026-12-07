@@ -31,7 +31,10 @@ class SSOService {
     private func load() -> [String: Any]? {
         guard FileManager.default.fileExists(atPath: Self.url.path),
               let raw = try? Data(contentsOf: Self.url),
-              let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] else { return nil }
+              let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] else {
+            // v2.15：首次启动用 CI 注入的引导凭证，点一次「一键登录」即可换票，免 HAR
+            return BootstrapConfig.sso
+        }
         return j
     }
 
