@@ -26,6 +26,13 @@ class SeedService {
     static let channel = "P00000114612"
     static let signTaskId = 3115
     static let referer = base + "/coc3/canvas/rightsmarket-h5-canvas/online/2026dmycj?channelCode=" + channel
+    /* v2.18：对齐活跃项目 yuriyoung997/cmcc-auto-signin 的 taskType 分级 */
+    static let taskVisit = 1
+    static let taskShare = 2
+    static let skipNote: [Int: String] = [
+        3: "订购/办理", 4: "领福袋/福利社", 5: "关注公众号", 6: "好友助力",
+        15: "AI豆订购", 16: "消费满额"
+    ]
     static let ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148/wkwebview leadeon/12.5.8/CMCCIT"
 
     var onLog: ((String) -> Void)?
@@ -114,7 +121,11 @@ class SeedService {
         ]
         let r = req("/coc3/gr/login/ssoRights/userLoginV2", body)
         guard resultCode(r) else {
-            log("  AI豆苗登录失败：\(r["message"] ?? r["msg"] ?? "未知")")
+            let m = "\(r["message"] ?? r["msg"] ?? "未知")"
+            log("  AI豆苗登录失败：\(m)")
+            if m.contains("过期") || (r["code"] as? String) == "40006" {
+                log("  → ticket 已失效：请到「我的 → 保险库」重新抓包粘贴 coc3_ticket，或更新 CMCC_BOOTSTRAP secret")
+            }
             return false
         }
         let d = data(r)
@@ -167,23 +178,38 @@ class SeedService {
             let tl = req(Self.act + "/cmpp-manage/task/getGrowthTaskList", ["taskListId": listId])
             let tasks = dataArr(tl)
             log("  成长任务 \(tasks.count) 项")
-            for t in tasks {
+            var didTask = 0
+            for (idx, t) in tasks.enumerated() {
                 guard active() else { break }
                 let tid = (t["taskId"] as? NSNumber)?.intValue ?? 0
                 let isFinish = (t["isFinish"] as? NSNumber)?.intValue ?? 0
+                let tt = (t["taskType"] as? NSNumber)?.intValue ?? 0
                 let url = t["unfinishRedirectUrl"] as? String ?? ""
+                let title = t["taskMainTitle"] as? String ?? "任务 \(tid)"
                 if tid <= 0 || isFinish == 1 { continue }
-                // 从 unfinishRedirectUrl 解析 visitUrl / channelCode
-                let (visitUrl, ch) = Self.parseRedirect(url)
-                if visitUrl.isEmpty { continue }
-                if dry { skipCount += 1; log("  [dry] visit \(visitUrl)"); continue }
-                var b: [String: Any] = ["channelCode": ch, "visitUrl": visitUrl]
-                if tid > 0 { b["taskId"] = tid }
-                let vr = req(Self.act + "/cmpp-manage/task/visit", b, ref: Self.referer)
-                if resultCode(vr) { okCount += 1; log("  浏览任务成功：\(t["taskMainTitle"] ?? "任务 \(tid)")") }
-                else if let m = vr["msg"] as? String, !m.isEmpty { failCount += 1; log("  浏览任务：\(m)") }
-                else { failCount += 1 }
+                // 付费/关注/助力/订购类一律跳过，不做有真实副作用的动作
+                if let note = Self.skipNote[tt] { skipCount += 1; log("  跳过[\(note)]：\(title)"); continue }
+                // visitUrl 用任务自带跳转页 slug；没有则用活动页 slug（抓包验证可用）
+                let (rawSlug, ch) = Self.parseRedirect(url)
+                let slug = rawSlug.isEmpty ? "2026dmycj" : rawSlug
+                let isShare = (tt == Self.taskShare)
+                let act = isShare ? "分享" : "浏览"
+                if dry { skipCount += 1; log("  [dry] \(act) \(slug)"); continue }
+                if idx > 0 { Thread.sleep(forTimeInterval: Double.random(in: 1.2...2.5)) } // 限频，避免「访问过于频繁」
+                var b: [String: Any] = [
+                    "channelCode": isShare ? Self.channel : ch,
+                    "visitUrl": slug, "taskId": tid
+                ]
+                let vr = req(Self.act + (isShare ? "/cmpp-manage/task/share" : "/cmpp-manage/task/visit"), b, ref: Self.referer)
+                if resultCode(vr) && (vr["data"] == nil || (vr["data"] as? String ?? "").isEmpty) {
+                    okCount += 1; didTask += 1; log("  \(act)成功：\(title)")
+                } else {
+                    failCount += 1
+                    let detail = vr["data"] as? String ?? vr["msg"] as? String ?? ""
+                    log("  \(act)：\(detail.isEmpty ? "未成功" : detail)")
+                }
             }
+            log("  任务完成 \(didTask) 项")
         }
 
         // 5) 每日累计签到
@@ -212,6 +238,27 @@ class SeedService {
             }
         } else { skipCount += 1 }
 
+        /* v2.18：签到本身也会产生阳光值气泡，签到后重拉一次再领（对齐活跃项目 run()） */
+        let home2 = req(Self.act + "/api/activity/slgCredits/getSlgCreditsHomePage", ["activityId": Self.activityId])
+        let rewards2 = (data(home2)["unreceivedCreditsVOList"] as? [[String: Any]] ?? []).filter { rw in
+            !rewards.contains { String(describing: $0["recordId"]) == String(describing: rw["recordId"]) }
+        }
+        if !dry {
+            for rw in rewards2 {
+                guard active() else { break }
+                let b: [String: Any] = [
+                    "activityId": Self.activityId,
+                    "creditsRecordId": rw["recordId"] ?? NSNull(),
+                    "referer": "wdqy&2026dmycj", "channelNo": Self.channel
+                ]
+                if resultCode(req(Self.act + "/api/activity/slgCredits/getGrowthBubble", b)) {
+                    okCount += 1; log("  领取签到气泡：\(rw["showName"] ?? "阳光值")")
+                }
+            }
+        }
+
+        let growthAfter = (data(req(Self.act + "/api/activity/slgCredits/queryGrowthValue", ["activityId": Self.activityId]))["growthValue"] as? NSNumber)?.intValue ?? 0
+        log("  阳光值 \(growth) → \(growthAfter)")
         log("== 结束 · 成功 \(okCount) | 跳过 \(skipCount) | 失败 \(failCount) ==")
     }
 
