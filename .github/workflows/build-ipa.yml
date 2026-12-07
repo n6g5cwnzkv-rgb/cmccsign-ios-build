@@ -14,6 +14,8 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 45
+    env:
+      BOOTSTRAP_JSON: ${{ secrets.CMCC_BOOTSTRAP }}
 
     steps:
       - uses: actions/checkout@v4
@@ -29,10 +31,7 @@ jobs:
             echo "restored $target"
           done < <(find . -name '*.b64' -type f)
 
-      # ===== 一键登录引导凭证（加密 secret，不入库） =====
       - name: Inject one-click login bootstrap
-        env:
-          BOOTSTRAP_JSON: ${{ secrets.CMCC_BOOTSTRAP }}
         run: |
           set -euo pipefail
           mkdir -p CmccSignApp/assets
