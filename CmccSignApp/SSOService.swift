@@ -50,6 +50,12 @@ class SSOService {
         return !jwt.isEmpty || !tok.isEmpty
     }
 
+    /// AI豆苗 userLoginV2 需要的 ticket（appSessionToken 即完整 JSESSIONID 串）
+    func ticket() -> String {
+        guard let j = load() else { return "" }
+        return j["appSessionToken"] as? String ?? ""
+    }
+
     func statusJSON() -> String {
         let j = load() ?? [:]
         let jwt = j["jwtToken"] as? String ?? ""
