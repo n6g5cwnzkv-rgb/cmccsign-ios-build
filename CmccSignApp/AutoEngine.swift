@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import CommonCrypto
 
 class AutoEngine {
     static let base = "https://wx.10086.cn"
@@ -402,12 +403,16 @@ class AutoEngine {
         dry = dryRun
         log("== \(dryRun ? "只读检查" : "真实执行") · Swift 原生引擎 ==")
         log("  已选任务：\(ids.joined(separator: ", "))")
-        guard !cookie.isEmpty else {
-            log("  未找到登录 Cookie：请到「我的」导入 HAR / cookie.txt")
-            log("  需含 wx.10086.cn 签到页请求（/qwhdhub/api/mark/*）")
-            return
+        /* v2.19：领券中心/幸运三日签走 onekey/coc3 凭证，不依赖 wx.10086.cn Cookie */
+        let nativeOnly = ids.filter { ["voucher", "lucky"].contains($0) }.count == ids.count
+        if !nativeOnly {
+            guard !cookie.isEmpty else {
+                log("  未找到登录 Cookie：请到「我的」导入 HAR / cookie.txt")
+                log("  需含 wx.10086.cn 签到页请求（/qwhdhub/api/mark/*）")
+                return
+            }
+            guard validate() else { return }
         }
-        guard validate() else { return }
         for id in ids {
             guard active() else { log("  [停止] 已中止"); break }
             switch id {
@@ -416,11 +421,264 @@ class AutoEngine {
             case "tasks": tasks(attempt: !dryRun)
             case "keepalive": keepalive()
             case "seed": seedRefresh()
+            case "lucky":
+                let seed = SeedService()
+                seed.onLog = { [weak self] line in self?.log(line) }
+                seed.lucky3()
+            case "voucher":
+                let v = VoucherService()
+                v.onLog = { [weak self] line in self?.log(line) }
+                v.run(dry: dryRun)
             case "gold": log("  [AI豆兑换] 需在「价格开关」显式开启，iOS 版不执行兑换写操作")
             case "wed": log("  [周三充值日] 涉及真实充值，iOS 版跳过")
             default: log("  未知任务 \(id)")
             }
         }
         log("== 结束 · 写请求 \(writes) | 成功 \(okCount) | 跳过 \(skipCount) | 失败 \(failCount) | 网络 \(netCount) ==")
+    }
+}
+
+/* v2.19：领券中心（GitHub yuriyoung997/cmcc-auto-signin · cmcc_voucher.py 移植）
+   touch.10086.cn 双层 base64 + AES-CBC(key=iv=043AOQGK6ykklyZA)，只领免费无门槛券。 */
+class VoucherService {
+    private static let host = "https://touch.10086.cn"
+    private static let key = "043AOQGK6ykklyZA"
+    private static let salt = "B3A128FA"
+    private static let ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148/wkwebview leadeon/12.5.7/CMCCIT"
+    private static let thresholdWords = ["门槛", "充值", "首充", "续费", "开通", "办理", "助力", "满"]
+    private static let paidWords = ["业务券", "元购", "订购"]
+
+    var onLog: ((String) -> Void)?
+    private var cookie = ""
+    private var phone = ""
+    private var province = "591"
+    private var city = "0596"
+
+    private func log(_ s: String) { onLog?(s) }
+
+    // MARK: - 封包
+
+    private func aes(_ raw: Data) throws -> Data {
+        try AES128CBC(key: Self.key, iv: Self.key).encrypt(raw)
+    }
+
+    private func unaes(_ c: Data) throws -> Data {
+        try AES128CBC(key: Self.key, iv: Self.key).decrypt(c)
+    }
+
+    private func encDouble(_ obj: Any) throws -> String {
+        let raw: Data
+        if let s = obj as? String { raw = Data(s.utf8) }
+        else { raw = try JSONSerialization.data(withJSONObject: obj, options: []) }
+        let one = try aes(raw).base64EncodedString()
+        return try aes(Data(one.utf8)).base64EncodedString()
+    }
+
+    private func decDouble(_ text: String) throws -> String {
+        guard let one = Data(base64Encoded: text.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            throw NSError(domain: "voucher", code: -1, userInfo: [NSLocalizedDescriptionKey: "外层 base64 无效"])
+        }
+        let oneText = String(data: try unaes(one), encoding: .utf8) ?? ""
+        guard let two = Data(base64Encoded: oneText.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            throw NSError(domain: "voucher", code: -1, userInfo: [NSLocalizedDescriptionKey: "内层 base64 无效"])
+        }
+        return String(data: try unaes(two), encoding: .utf8) ?? ""
+    }
+
+    private func hmacMD5(_ text: String) -> String {
+        var digest = [UInt8](repeating: 0, count: Int(CC_MD5_DIGEST_LENGTH))
+        let empty: [UInt8] = [0] // keyLen 传 0，指针非 nil 以兼容 CommonCrypto
+        let data = Array(text.utf8)
+        _ = empty.withUnsafeBytes { kp in
+            data.withUnsafeBytes { dp in
+                CCHmac(CCHmacAlgorithm(kCCHmacAlgorithmHMACMD5), kp.baseAddress, 0,
+                       dp.baseAddress, data.count, &digest)
+            }
+        }
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    // MARK: - HTTP
+
+    private func post(_ url: String, _ body: [String: Any], _ headers: [String: String]) throws -> (Data, HTTPURLResponse) {
+        guard let u = URL(string: url) else { throw NSError(domain: "voucher", code: -2, userInfo: [NSLocalizedDescriptionKey: "URL 无效"]) }
+        var req = URLRequest(url: u)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 25
+        req.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
+        for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
+        if !cookie.isEmpty { req.setValue(cookie, forHTTPHeaderField: "Cookie") }
+        let (data, resp) = try URLSession.shared.synchronousDataTask(with: req)
+        guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
+            throw NSError(domain: "voucher", code: -3,
+                          userInfo: [NSLocalizedDescriptionKey: "HTTP \((resp as? HTTPURLResponse)?.statusCode ?? 0)"])
+        }
+        return (data, http)
+    }
+
+    private func json(_ data: Data) throws -> [String: Any] {
+        guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            throw NSError(domain: "voucher", code: -4, userInfo: [NSLocalizedDescriptionKey: "响应非 JSON"])
+        }
+        return o
+    }
+
+    // MARK: - 流程
+
+    func run(dry: Bool) {
+        log("== 领券中心 · 免费无门槛券 ==")
+        let onekeyCookie = OnekeyAuth.currentCookie()
+        let uid = OnekeyService.cookieValue(onekeyCookie, key: "UID") ?? ""
+        guard !uid.isEmpty else { log("  领券中心：一键查 Cookie 缺 UID，请先一键登录"); return }
+        if let tpl = BootstrapConfig.onekey?["template"] as? [String: Any] {
+            phone = tpl["tel"] as? String ?? ""
+            province = tpl["prov"] as? String ?? province
+            city = tpl["city"] as? String ?? city
+        }
+        guard !phone.isEmpty else { log("  领券中心：手机号未就绪"); return }
+        do {
+            try openSession(uid: uid)
+            let rows = try queryCoupons()
+            let ready = rows.filter { Self.claimable($0) }
+            log("  券池 \(rows.count) 张，免费无门槛待领 \(ready.count) 张")
+            if dry {
+                log("  [dry] 未领券")
+            } else {
+                var got = 0
+                for row in ready {
+                    let name = row["cardName"] ?? "优惠券"
+                    do {
+                        let r = try receive(row)
+                        let code = String(describing: r["retCode"] ?? "")
+                        if code == "000000" { got += 1; log("  已领：\(name)") }
+                        else if code == "060209" { log("  已领过：\(name)") }
+                        else { log("  失败：\(name) \(code) \(r["retMsg"] ?? "")") }
+                    } catch { log("  失败：\(name) \(error.localizedDescription)") }
+                    Thread.sleep(forTimeInterval: 0.4)
+                }
+                log("  本次领取成功 \(got) 张")
+            }
+        } catch {
+            log("  领券中心失败：\(error.localizedDescription)")
+        }
+    }
+
+    private func openSession(uid: String) throws {
+        let device: [String: Any] = [
+            "sb": "apple", "sn": "iPhone11,6", "osType": "ios",
+            "packageName": "cn.10086.app",
+            "imei": "A1C862F4CC5F41BCA26D692E5218C1D",
+            "loginProvince": province, "loginCity": city
+        ]
+        let plain: [String: Any] = [
+            "UID": uid, "sign": hmacMD5(Self.salt + uid + Self.salt), "deviceInfo": device
+        ]
+        let data = try JSONSerialization.data(withJSONObject: plain, options: [])
+        let enc = try aes(data).base64EncodedString()
+        let ts = Int(Date().timeIntervalSince1970 * 1000)
+        let (body, http) = try post(
+            Self.host + "/i/v1/cust/initMessage?\(ts)",
+            ["data": enc, "channel": "12"],
+            ["accept": "*/*", "content-type": "application/json; charset=UTF-8",
+             "origin": Self.host, "user-agent": Self.ua,
+             "referer": Self.host + "/i/mobile/mycoupons.html"]
+        )
+        let r = try json(body)
+        let code = String(describing: r["retCode"] ?? "")
+        guard code == "000000" else {
+            throw NSError(domain: "voucher", code: -5,
+                          userInfo: [NSLocalizedDescriptionKey: "initMessage \(code) \(r["retMsg"] ?? "")"])
+        }
+        let setCookie = http.value(forHTTPHeaderField: "Set-Cookie") ?? ""
+        let sid = OnekeyService.cookieValue(setCookie, key: "jsessionid-cmcc") ?? ""
+        guard !sid.isEmpty else {
+            throw NSError(domain: "voucher", code: -6,
+                          userInfo: [NSLocalizedDescriptionKey: "initMessage 未下发 jsessionid-cmcc"])
+        }
+        cookie = "jsessionid-cmcc=\(sid)"
+    }
+
+    private func msgId() throws -> String {
+        let ts = Int(Date().timeIntervalSince1970 * 1000)
+        let tail = String(format: "%012d", Int.random(in: 0..<999_999_999))
+        return try encDouble("\(ts)\(tail)")
+    }
+
+    private func queryCoupons() throws -> [[String: Any]] {
+        let inParam = try encDouble([
+            "busiType": "jx", "areaCode": province, "channelId": "11",
+            "loginNo": phone, "loginType": "0", "isQuality": "0",
+            "obtainBusi": "lqzx", "recommendChannel": "11"
+        ])
+        let seg = try encDouble(phone)
+        let mid = try msgId()
+        let (body, _) = try post(
+            Self.host + "/i/v1/cust/couponQry/\(seg)",
+            ["inParam": inParam, "msgId": mid],
+            apiHeaders()
+        )
+        let r = try json(body)
+        let code = String(describing: r["retCode"] ?? "")
+        guard code == "000000" else {
+            throw NSError(domain: "voucher", code: -7,
+                          userInfo: [NSLocalizedDescriptionKey: "couponQry \(code) \(r["retMsg"] ?? "")"])
+        }
+        guard let out = (r["data"] as? [String: Any])?["outParam"] as? String else { return [] }
+        guard let decoded = try? decDouble(out),
+              let obj = (try? JSONSerialization.jsonObject(with: Data(decoded.utf8))) as? [String: Any] else { return [] }
+        var rows: [[String: Any]] = []
+        for group in obj["busiData"] as? [[String: Any]] ?? [] {
+            for item in group["batchInfo"] as? [[String: Any]] ?? [] {
+                rows.append([
+                    "batchID": item["batchID"] ?? "",
+                    "cardName": item["cardName"] ?? "",
+                    "cardInfo": item["cardInfo"] ?? "",
+                    "obtainEffTime": item["obtainEffTime"] ?? "",
+                    "obtainExpTime": item["obtainExpTime"] ?? "",
+                    "userObtainNum": item["userObtainNum"] ?? "0"
+                ])
+            }
+        }
+        return rows
+    }
+
+    private func receive(_ row: [String: Any]) throws -> [String: Any] {
+        let inParam = try encDouble([
+            "loginNo": phone, "loginType": "0", "channelId": "11",
+            "oprType": "2", "batchID": row["batchID"] ?? "",
+            "areaCode": "100", "payCode": "11"
+        ])
+        let seg = try encDouble(phone)
+        let mid = try msgId()
+        let (body, _) = try post(
+            Self.host + "/i/v1/cust/couponReceive/\(seg)",
+            ["inParam": inParam, "msgId": mid],
+            apiHeaders()
+        )
+        return try json(body)
+    }
+
+    private func apiHeaders() -> [String: String] {
+        return [
+            "accept": "application/json, text/javascript, */*; q=0.01",
+            "content-type": "application/json; charset=UTF-8",
+            "origin": Self.host, "user-agent": Self.ua,
+            "referer": Self.host + "/i/mobile/vouchercent.html",
+            "x-requested-with": "XMLHttpRequest"
+        ]
+    }
+
+    private static func claimable(_ row: [String: Any]) -> Bool {
+        guard let id = row["batchID"] as? String, !id.isEmpty else { return false }
+        let text = "\(row["cardName"] ?? "") \(row["cardInfo"] ?? "")"
+        if paidWords.contains(where: { text.contains($0) }) { return false }
+        let cleaned = text.replacingOccurrences(of: "无门槛", with: "")
+        if thresholdWords.contains(where: { cleaned.contains($0) }) { return false }
+        let stamp = {
+            let f = DateFormatter(); f.dateFormat = "yyyyMMddHHmmss"; return f.string(from: Date())
+        }()
+        if let eff = row["obtainEffTime"] as? String, !eff.isEmpty, eff > stamp { return false }
+        if let exp = row["obtainExpTime"] as? String, !exp.isEmpty, exp < stamp { return false }
+        return (Int("\(row["userObtainNum"] ?? "0")") ?? 0) == 0
     }
 }
