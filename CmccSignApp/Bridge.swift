@@ -15,6 +15,16 @@ class Bridge: NSObject, WKScriptMessageHandler {
     private var running = false
     private var engine: AutoEngine?
 
+    // ===== v2.16：像官方 APP 一样自动续期 =====
+    private static let renewInterval: TimeInterval = 30 * 60
+    private var renewTimer: Timer?
+    private var renewStarted = false
+    private var lastRenewSuccess: TimeInterval = 0
+    private var autoRenewEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: "cmcc_auto_renew") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "cmcc_auto_renew") }
+    }
+
     init(vc: ViewController) {
         self.vc = vc
         super.init()
@@ -112,6 +122,13 @@ class Bridge: NSObject, WKScriptMessageHandler {
                 if ok { self.publishHomeData() }
                 self.emit("window.__onLoginDone&&window.__onLoginDone()")
             }
+        case "setAutoRenew":
+            if let on = body["arg"] as? Bool {
+                autoRenewEnabled = on
+                if on { startAutoRenew() }
+                self.pushSSOStatus()
+                emit("window.__onLog&&window.__onLog(" + JSONObject.quote("[自动续期] " + (on ? "已开启 · 每 30 分钟自动换票" : "已关闭")) + ")")
+            }
         default:
             break
         }
@@ -137,6 +154,48 @@ class Bridge: NSObject, WKScriptMessageHandler {
                 }
             }
             completion(r.ok)
+        }
+    }
+
+    // MARK: - v2.16 自动续期（对齐官方 APP：启动即续 / 周期滑动 / 回前台补续）
+
+    /// 页面就绪后调用。启动立即换一次票并刷首页，之后每 30 分钟滑动续期。
+    func startAutoRenew() {
+        guard !renewStarted else { return }
+        renewStarted = true
+        guard autoRenewEnabled, sso.hasCredential() else { return }
+        emit("window.__onLog&&window.__onLog('[自动续期] 已启动 · 启动即换票，每 30 分钟滑动续期')")
+        renewNow(silent: false)
+        renewTimer = Timer.scheduledTimer(withTimeInterval: Self.renewInterval, repeats: true) { [weak self] _ in
+            self?.renewNow(silent: true)
+        }
+        // 回前台时若距上次成功 > 间隔，立即补续（iOS 后台定时器会被挂起）
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            guard let self = self else { return }
+            let gap = Date().timeIntervalSince1970 - self.lastRenewSuccess
+            if gap >= Self.renewInterval { self.renewNow(silent: true) }
+        }
+    }
+
+    /// 真正执行一次自动换票。silent=周期/回前台触发，不弹 toast 只记日志。
+    private func renewNow(silent: Bool) {
+        guard autoRenewEnabled, sso.hasCredential() else { return }
+        if !silent {
+            emit("window.__onLog&&window.__onLog('[自动续期] 正在自动换票并刷新首页…')")
+        }
+        ssoRefreshThen { [weak self] ok in
+            guard let self = self else { return }
+            if ok {
+                self.lastRenewSuccess = Date().timeIntervalSince1970
+                if !silent {
+                    self.emit("window.__onLog&&window.__onLog('[自动续期] 换票成功 · 首页已刷新')")
+                }
+                self.publishHomeData()
+            } else if !silent {
+                self.emit("window.__onLog&&window.__onLog('[自动续期] 换票失败，将按周期重试；长期凭证过期需更新 secret')")
+            }
+            self.pushSSOStatus()
         }
     }
 
@@ -169,9 +228,26 @@ class Bridge: NSObject, WKScriptMessageHandler {
         emit("window.__setIOSStatus&&window.__setIOSStatus('onekeyStatus'," + JSONObject.quote(s) + ")")
     }
 
-    /// 把 SSO 长期凭证状态推给 H5
+    /// 把 SSO 长期凭证状态推给 H5（含自动续期开关与下次续期倒计时）
     func pushSSOStatus() {
-        let s = sso.statusJSON()
+        var d: [String: Any] = [:]
+        if let raw = sso.statusJSON().data(using: .utf8),
+           let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] {
+            d = j
+        }
+        d["autoRenew"] = autoRenewEnabled
+        d["autoOn"] = autoRenewEnabled
+        if lastRenewSuccess > 0 {
+            let next = lastRenewSuccess + Self.renewInterval
+            let left = max(0, Int(next - Date().timeIntervalSince1970))
+            d["nextRenewIn"] = left
+            d["autoText"] = "自动续期 ON · 下次约 \(left / 60) 分后"
+        } else {
+            d["nextRenewIn"] = 0
+            d["autoText"] = autoRenewEnabled ? "自动续期 ON · 待首次换票" : "自动续期 OFF"
+        }
+        let s = (try? JSONSerialization.data(withJSONObject: d, options: []))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "{\"ok\":false}"
         emit("window.__setIOSStatus&&window.__setIOSStatus('ssoStatus'," + JSONObject.quote(s) + ")")
     }
 
