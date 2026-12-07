@@ -17,6 +17,9 @@ struct BootstrapConfig {
     }
     static var onekey: [String: Any]? { load()?["onekey"] as? [String: Any] }
     static var sso: [String: Any]? { load()?["sso"] as? [String: Any] }
+    /* v2.22：CI secret 把 autoLogin 写在 bootstrap 顶层，不在 onekey 里面。
+       v2.21 只从 onekey 里找，导致 refreshSession 永远拿不到信封，410000 后必失败。 */
+    static var autoLogin: [String: Any]? { load()?["autoLogin"] as? [String: Any] }
 }
 
 struct OnekeyData {
@@ -78,6 +81,9 @@ class OnekeyService {
        信封由 CI 引导凭证注入，明文原样保存——网关签名 xs 会对它做哈希。 */
     private var autoLoginPlain = ""
     private var autoLoginURL = "https://client.app.coc.10086.cn/biz-orange/LN/uamrandcodelogin/autoLogin"
+    /* v2.22：现签失败后 60 秒内不再重试。首页一次拉 5~6 个接口，
+       旧版每个接口撞 410000 都现签一次，直接把账号打到 233031/214100 风控。 */
+    private var refreshCooldownUntil: TimeInterval = 0
 
     /// 用户导入的凭证落盘位置（App 沙盒 Documents，不上传）
     static var importURL: URL {
@@ -103,13 +109,21 @@ class OnekeyService {
         }
         if let boot = BootstrapConfig.onekey,
            let bt = boot["template"] as? [String: Any], !(bt["xk"] as? String ?? "").isEmpty {
-            seed = boot
-            okConf = boot
+            var bootConf = boot
+            seed = bootConf
+            okConf = bootConf
             tpl = bt
             // wxCookie 优先用沙盒里 SSO 换票后写回的最新值
             wxCookie = (importedConf?["wxCookie"] as? String ?? boot["wxCookie"] as? String ?? "")
             wxUA = (importedConf?["wxUA"] as? String ?? boot["wxUA"] as? String ?? "")
-            applyAutoLogin(boot["autoLogin"] as? [String: Any])
+            /* v2.22：信封在 bootstrap 顶层，v2.21 只找 onekey.autoLogin → 必丢。 */
+            applyAutoLogin(BootstrapConfig.autoLogin ?? (boot["autoLogin"] as? [String: Any]))
+            /* v2.22：续期成功写回的 cookie 要比抓包模板优先，否则重启后又拿旧 JSESSIONID 撞 410000。 */
+            if let fresh = importedConf?["cookie"] as? String,
+               fresh.contains("JSESSIONID="),
+               (importedConf?["ticketSource"] as? String ?? "") == "autoLogin" {
+                okConf?["cookie"] = fresh
+            }
             fromImport = false
             return
         }
@@ -395,7 +409,8 @@ class OnekeyService {
         let d: [String: Any] = [
             "has": hasTemplate(), "capturedAt": capturedAt(),
             "source": okConf?["source"] as? String ?? "", "fromImport": fromImport,
-            "wxLogin": hasWxLogin()
+            "wxLogin": hasWxLogin(),
+            "autoLogin": !autoLoginPlain.isEmpty
         ]
         return (try? JSONSerialization.data(withJSONObject: d, options: [])).flatMap {
             String(data: $0, encoding: .utf8)
@@ -551,12 +566,14 @@ class OnekeyService {
                 try? out.write(to: Bridge.vaultURL, options: .atomic)
             }
         }
-        // 落盘，重启后仍可沿用新会话；autoLogin 信封从 bootstrap 继承
+        // 落盘，重启后仍可沿用新会话；autoLogin 信封从 bootstrap 顶层继承
         var saved: [String: Any] = okConf ?? [:]
         saved["capturedAt"] = Self.nowString()
+        saved["ticketSource"] = "autoLogin"
         if let raw = try? JSONSerialization.data(withJSONObject: saved, options: [.prettyPrinted]) {
             try? raw.write(to: Self.importURL, options: .atomic)
         }
+        refreshCooldownUntil = 0
     }
 
     private func call(path: String, retried: Bool = false) throws -> [String: Any] {
@@ -589,12 +606,20 @@ class OnekeyService {
         /* v2.19：410000 = 一键查会话过期。旧版把 rspBody 空对象当成功 → 首页报「未返回可用数据」。
            现在自动现签新会话并重试一次。 */
         if code == "410000" && !retried {
+            let now = Date().timeIntervalSince1970
+            if now < refreshCooldownUntil {
+                let left = Int(refreshCooldownUntil - now)
+                throw NSError(domain: "onekey", code: -8,
+                              userInfo: [NSLocalizedDescriptionKey:
+                                "会话已过期，自动续期冷却中（\(left)s），稍后重试"])
+            }
             do {
                 try refreshSession()
             } catch {
+                refreshCooldownUntil = Date().timeIntervalSince1970 + 60
                 throw NSError(domain: "onekey", code: -8,
                               userInfo: [NSLocalizedDescriptionKey:
-                                "会话已过期，自动续期失败：\(error.localizedDescription)。请重新抓包导入 HAR 或更新 CMCC_BOOTSTRAP"])
+                                "会话已过期，自动续期失败：\(error.localizedDescription)。请更新 CMCC_BOOTSTRAP 顶层 autoLogin 信封"])
             }
             return try call(path: path, retried: true)
         }
@@ -635,7 +660,9 @@ class OnekeyService {
 
         /* v2.18：HAR 实证余额在 getPayFeesQueryInfo.rspBody.balance，
            不是 getRealFee.realBalanceFee；旧路径 404 → 整个 fetch 抛异常 → 首页全空。 */
-        let fee = (try? call(path: Self.pFee)).map { rspBody($0) } ?? [:]
+        /* v2.22：原来 try? 把续期失败吞掉，首页只显示后面接口的泛化错误，
+           真正的「自动登录信封缺失」被隐藏。改成 safeBody 全量记录。 */
+        let fee = safeBody(Self.pFee, &out, "余额")
         if let v = fee["balance"] as? String, !v.isEmpty {
             out.balance = v
             out.month = fee["payAmount"] as? String
