@@ -149,10 +149,15 @@ class Bridge: NSObject, WKScriptMessageHandler {
             push("__onSmsDone", ["ok": true, "msg": "已清空本机凭证"])
 
         case "openUrl":
-            if let u = arg as? String, let url = URL(string: u) {
-                DispatchQueue.main.async {
-                    UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            let raw = (arg as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let url = VerifyViewController.normalize(raw)
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, let host = self.vc, let url = url else { return }
+                let verify = VerifyViewController(url: url)
+                verify.onToken = { [weak self] token, link in
+                    self?.push("__onVerifyToken", ["token": token, "url": link])
                 }
+                host.present(verify, animated: true)
             }
 
         default:
