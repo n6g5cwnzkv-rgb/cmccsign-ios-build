@@ -31,6 +31,7 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
     private let initialURL: URL
     private let hint = UILabel()
     var onToken: ((String, String) -> Void)?
+    var mobile: String = ""
     private static let bridgeName = "unicomVerify"
 
     private static let ua = "Mozilla/5.0 (Linux; Android 13; M2007J3SC Build/TKQ1.220829.002; wv) " +
@@ -57,63 +58,72 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
 
-    /// 联通风控页依赖原生 JSBridge 才能挂载 Vue。这里用 JS 模拟 iOS/Android 两侧通道：
-    /// execSync 走 window.prompt 拦截（WKUIDelegate），authH5 走 messageHandler 回调 success。
-    private static let bridgePolyfill: String = """
+    /// 联通风控页依赖原生 JSBridge 才能挂载 Vue。用 JS 模拟 iOS/Android 两侧通道，
+    /// 并为 navigateParams 合成 viewStrongValue 让页面进入验证步骤而非 loginError。
+    private var bridgePolyfill: String {
+      let phone = mobile
+      return """
     (function(){
+      var PHONE = "\(phone)";
       function enc(obj){
         try { return btoa(unescape(encodeURIComponent(JSON.stringify(obj)))); }
         catch(e){ return ''; }
       }
-      function dec(s){
-        try { return JSON.parse(decodeURIComponent(escape(atob(s)))); }
-        catch(e){ return null; }
+      // 合成 viewStrongValue：type=1 短信滑块验证路径
+      function viewStrong(){
+        return {
+          type:"1",
+          mobile: PHONE,
+          curNum: PHONE ? PHONE.replace(/(\d{3})\d{4}(\d{4})/,'$1****$2') : '',
+          num: PHONE ? PHONE.replace(/(\d{3})\d{4}(\d{4})/,'$1****$2') : '',
+          checkUUid:'',
+          mainDesc:'为确保是您本人操作，请完成安全验证',
+          secDesc:'请使用短信验证码完成验证',
+          userType:'01',
+          riskState:'0'
+        };
       }
-      // iOS 同步桥：prompt(actionJSON, "MsJSBridge") -> base64(JSON{data:...})
+      function actionData(action){
+        if (action === 'navigateParams' || action === 'navigateBackParams') {
+          return {viewStrongValue: viewStrong()};
+        }
+        if (action === 'isLogin' || action === 'isLoginSync') return true;
+        if (action === 'appVersion') return '11.0800';
+        if (action === 'getSystemInfo') return {status:'0', model:'M2007J3SC', brand:'Xiaomi', osVersion:'13', appVersion:'11.0800'};
+        if (action === 'getClientInfo') return {status:'0', clientType:'android', channel:'general'};
+        if (action === 'getUserInfo') return {status:'0', mobile:PHONE, userId:'', userAccount:'', provinceCode:'', ecsToken:''};
+        return {status:'0'};
+      }
+      // iOS 同步桥
       var nativePrompt = window.prompt;
       window.prompt = function(msg, def){
         if (def === 'MsJSBridge' || (msg && msg.indexOf('MsJSBridge') > -1)) {
           var action = '';
           try { action = JSON.parse(msg).action || ''; } catch(e) {}
-          var data = null;
-          if (action === 'isLogin' || action === 'isLoginSync') data = true;
-          else if (action === 'appVersion') data = '11.0800';
-          else if (action === 'getSystemInfo') data = {status:'0', model:'M2007J3SC', brand:'Xiaomi', osVersion:'13', appVersion:'11.0800'};
-          else if (action === 'getClientInfo') data = {status:'0', clientType:'android', channel:'general'};
-          else if (action === 'getUserInfo') data = {status:'0', mobile:'', userId:'', userAccount:'', provinceCode:'', ecsToken:''};
-          else data = {status:'0'};
-          return enc({data: data});
+          return enc({data: actionData(action)});
         }
         return nativePrompt ? nativePrompt.apply(window, arguments) : '';
       };
-      // Android 同步桥（UA 已声明 Android，库会优先走这里）
+      // Android 同步桥
       window.AndroidMsJSBridge = {
         execSync: function(s){
           var a = null; try { a = JSON.parse(s); } catch(e) {}
-          var action = a && a.action || '';
-          var data = null;
-          if (action === 'isLogin' || action === 'isLoginSync') data = true;
-          else if (action === 'appVersion') data = '11.0800';
-          else if (action === 'getSystemInfo') data = {status:'0', model:'M2007J3SC', brand:'Xiaomi', osVersion:'13', appVersion:'11.0800'};
-          else if (action === 'getClientInfo') data = {status:'0', clientType:'android', channel:'general'};
-          else if (action === 'getUserInfo') data = {status:'0', mobile:'', userId:'', userAccount:'', provinceCode:'', ecsToken:''};
-          else data = {status:'0'};
-          return enc({data: data});
+          return enc({data: actionData(a && a.action || '')});
         },
         exec: function(s){
           var a = null; try { a = JSON.parse(s); } catch(e) {}
           if (!a || !a.callbackId) return;
-          var msg = enc({
+          var out = enc({
             callbackId: a.callbackId,
-            parameter: {status:'success', data: {status:'0', token:''}},
+            parameter: {status:'success', data: actionData(a.action)},
             isKeepAlive: false
           });
           setTimeout(function(){
             if (window.MsJSBridge && window.MsJSBridge.callbackFromNative) {
-              window.MsJSBridge.callbackFromNative(msg);
+              window.MsJSBridge.callbackFromNative(out);
             } else {
               window.dispatchEvent(new MessageEvent('message', {
-                data: {type:'MessageFromNative', message: msg}
+                data: {type:'MessageFromNative', message: out}
               }));
             }
           }, 30);
@@ -126,9 +136,17 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
           postMessage: function(msg){
             var a = null; try { a = JSON.parse(msg); } catch(e) {}
             if (!a || !a.callbackId) return;
+            // 验证完成：把 resultToken 回传原生
+            if (a.action === 'loginResultToken' && a.parameter && a.parameter.resultToken) {
+              try {
+                window.webkit.messageHandlers.unicomVerify.postMessage({
+                  token: a.parameter.resultToken, url: location.href
+                });
+              } catch(e){}
+            }
             var out = enc({
               callbackId: a.callbackId,
-              parameter: {status:'success', data: {status:'0', action:a.action}},
+              parameter: {status:'success', data: actionData(a.action)},
               isKeepAlive: false
             });
             setTimeout(function(){
@@ -141,6 +159,7 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
       }
     })();
     """
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
