@@ -14,6 +14,9 @@ final class SMSLogin {
 
     private var ctx: [String: String] = [:]
 
+    /// 供验证页 polyfill 合成 viewStrongValue 用（发验证码时已写入 ctx）
+    var mobileForVerify: String { ctx["mobile"] ?? "" }
+
     /// 固定设备指纹：每次随机生成会被风控判定为新设备并触发腾讯安全验证。
     /// 落本机沙盒，首次生成后不再变化。
     private func deviceId() -> String {
