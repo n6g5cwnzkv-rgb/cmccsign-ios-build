@@ -11,7 +11,23 @@ import WebKit
 
 final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
 
-    private let web: WKWebView
+    private lazy var web: WKWebView = {
+        let cfg = WKWebViewConfiguration()
+        cfg.websiteDataStore = .default()
+        let cc = WKUserContentController()
+        cc.add(self, name: Self.bridgeName)
+        cc.addUserScript(WKUserScript(source: Self.bridgePolyfill,
+                                      injectionTime: .atDocumentStart,
+                                      forMainFrameOnly: false))
+        cfg.userContentController = cc
+        let w = WKWebView(frame: .zero, configuration: cfg)
+        w.navigationDelegate = self
+        w.uiDelegate = self
+        w.customUserAgent = Self.ua
+        w.backgroundColor = .white
+        w.translatesAutoresizingMaskIntoConstraints = false
+        return w
+    }()
     private let initialURL: URL
     private let hint = UILabel()
     var onToken: ((String, String) -> Void)?
@@ -24,15 +40,6 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
 
     init(url: URL) {
         initialURL = url
-        let cfg = WKWebViewConfiguration()
-        cfg.websiteDataStore = .default()
-        let cc = WKUserContentController()
-        cc.add(self, name: Self.bridgeName)
-        cc.addUserScript(WKUserScript(source: Self.bridgePolyfill,
-                                      injectionTime: .atDocumentStart,
-                                      forMainFrameOnly: false))
-        cfg.userContentController = cc
-        web = WKWebView(frame: .zero, configuration: cfg)
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
     }
