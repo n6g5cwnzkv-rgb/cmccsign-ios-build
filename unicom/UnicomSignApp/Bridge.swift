@@ -13,6 +13,7 @@ class Bridge: NSObject, WKScriptMessageHandler {
     private let sess = UnicomSession.shared
     private let sms = SMSLogin.shared
     private let engine = AutoEngine()
+    private let market = MarketService()
     private var running = false
 
     init(vc: ViewController) {
@@ -131,8 +132,9 @@ class Bridge: NSObject, WKScriptMessageHandler {
             let step = "\(d["step"] ?? "send")"
             let m = "\(d["mobile"] ?? "")"
             let c = "\(d["code"] ?? "")"
+            let rt = "\(d["resultToken"] ?? "")"
             background({
-                if step == "send" { return self.sms.sendSMS(mobile: m) }
+                if step == "send" { return self.sms.sendSMS(mobile: m, resultToken: rt) }
                 return self.sms.login(code: c)
             }, done: "__onSmsDone")
             if step == "login" {
