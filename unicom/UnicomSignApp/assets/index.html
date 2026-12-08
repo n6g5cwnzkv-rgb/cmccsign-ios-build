@@ -195,9 +195,10 @@ textarea{height:110px;resize:vertical;font:11px/1.5 ui-monospace,monospace}
         <div class="field"><label>手机号</label><input type="text" id="inSmsMobile" placeholder="11 位手机号"></div>
         <button class="btn-main" id="btnSendSms" style="width:100%">发送验证码</button>
         <div class="field" style="margin-top:14px"><label>短信验证码</label><input type="text" id="inSmsCode" placeholder="6 位验证码"></div>
-        <div class="field"><label>resultToken（触发安全验证时填）</label><input type="text" id="inResultToken" placeholder="验证回调 URL 里的 resultToken，正常可留空"></div>
+        <div class="field"><label>resultToken（自动回填，也可手填）</label><input type="text" id="inResultToken" placeholder="完成验证后自动填入，正常可留空"></div>
         <button class="btn-main" id="btnSmsLogin" style="width:100%">登录并保存凭证</button>
-        <div class="tiny">触发安全验证时点「打开验证页」完成滑块，把回调链接里的 resultToken 填上方，再点发送验证码。设备指纹已固定，不会每次都被判新设备。</div>
+        <div class="field" style="margin-top:14px"><label>验证页地址（响应返回 url 优先填这里）</label><input type="text" id="inVerifyUrl" placeholder="https://img.client.10010.com/loginRisk/index.html"></div>
+        <div class="tiny">验证页在 App 内打开（联通 App UA），完成滑块后自动回填 resultToken。空白页可点「复制当前链接」粘回 token 框自动解析。设备指纹已固定。</div>
         <button class="btn-ghost btn-sm" id="btnOpenVerify" style="width:100%;margin-top:8px">打开安全验证页</button>
       </div>
 
@@ -323,6 +324,28 @@ textarea{height:110px;resize:vertical;font:11px/1.5 ui-monospace,monospace}
     toast('任务执行完成');
   };
 
+  function parseVerifyToken(u){
+    try{
+      var m = String(u||'').match(/[?&#](?:resultToken|result_token|resulttoken|riskToken|verifyToken|validateToken|token|ticket)=([^&#]+)/i);
+      return m ? decodeURIComponent(m[1]) : '';
+    }catch(e){ return ''; }
+  }
+  function tokenInput(){
+    var v = ($('inResultToken') && $('inResultToken').value || '').trim();
+    if (!v) return '';
+    return /^https?:\/\//i.test(v) ? parseVerifyToken(v) : v;
+  }
+  window.__renderVerifyToken = function(raw){
+    var d = parse(raw);
+    var t = d.token || parseVerifyToken(d.url);
+    if (t) {
+      $('inResultToken').value = t;
+      toast('已自动填入 resultToken');
+    } else if (d.url) {
+      $('inResultToken').value = d.url;
+      toast('已填入链接，发送时自动解析');
+    }
+  };
   window.__renderSms = function(raw){
     var d = parse(raw);
     toast(d.msg || (d.ok ? '完成' : '失败'));
@@ -401,14 +424,17 @@ textarea{height:110px;resize:vertical;font:11px/1.5 ui-monospace,monospace}
       window.UNICOM.setToken($('inToken').value.trim(), $('inAppId').value.trim(), $('inMobile').value.trim());
     });
     $('btnSendSms').addEventListener('click', function(){
-      window.UNICOM.sms('send', $('inSmsMobile').value.trim(), '', $('inResultToken').value.trim());
+      window.UNICOM.sms('send', $('inSmsMobile').value.trim(), '', tokenInput());
     });
     $('btnSmsLogin').addEventListener('click', function(){
       window.UNICOM.sms('login', $('inSmsMobile').value.trim(), $('inSmsCode').value.trim());
     });
     $('btnOpenVerify').addEventListener('click', function(){
-      window.UNICOM.openUrl('https://img.client.10010.com/loginRisk/index.html');
+      var u = $('inVerifyUrl').value.trim() || 'https://img.client.10010.com/loginRisk/index.html';
+      localStorage.setItem('uc_verify_url', u);
+      window.UNICOM.openUrl(u);
     });
+    $('inVerifyUrl').value = localStorage.getItem('uc_verify_url') || '';
     $('btnClear').addEventListener('click', function(){ window.UNICOM.clear(); });
   });
 })();
