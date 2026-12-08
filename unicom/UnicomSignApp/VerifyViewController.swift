@@ -16,7 +16,7 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
         cfg.websiteDataStore = .default()
         let cc = WKUserContentController()
         cc.add(self, name: Self.bridgeName)
-        cc.addUserScript(WKUserScript(source: Self.bridgePolyfill,
+        cc.addUserScript(WKUserScript(source: self.bridgePolyfill,
                                       injectionTime: .atDocumentStart,
                                       forMainFrameOnly: false))
         cfg.userContentController = cc
