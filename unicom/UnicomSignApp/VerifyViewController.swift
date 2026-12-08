@@ -9,12 +9,13 @@
 import UIKit
 import WebKit
 
-final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
 
     private let web: WKWebView
     private let initialURL: URL
     private let hint = UILabel()
     var onToken: ((String, String) -> Void)?
+    private static let bridgeName = "unicomVerify"
 
     private static let ua = "Mozilla/5.0 (Linux; Android 13; M2007J3SC Build/TKQ1.220829.002; wv) " +
         "AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/107.0.5304.141 " +
@@ -25,12 +26,114 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
         initialURL = url
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = .default()
+        let cc = WKUserContentController()
+        cc.add(self, name: Self.bridgeName)
+        cc.addUserScript(WKUserScript(source: Self.bridgePolyfill,
+                                      injectionTime: .atDocumentStart,
+                                      forMainFrameOnly: false))
+        cfg.userContentController = cc
         web = WKWebView(frame: .zero, configuration: cfg)
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
     }
 
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        guard message.name == Self.bridgeName,
+              let body = message.body as? [String: Any],
+              let token = body["token"] as? String, !token.isEmpty else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.onToken?(token, body["url"] as? String ?? "")
+            self?.dismiss(animated: true)
+        }
+    }
+
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
+
+    /// 联通风控页依赖原生 JSBridge 才能挂载 Vue。这里用 JS 模拟 iOS/Android 两侧通道：
+    /// execSync 走 window.prompt 拦截（WKUIDelegate），authH5 走 messageHandler 回调 success。
+    private static let bridgePolyfill: String = """
+    (function(){
+      function enc(obj){
+        try { return btoa(unescape(encodeURIComponent(JSON.stringify(obj)))); }
+        catch(e){ return ''; }
+      }
+      function dec(s){
+        try { return JSON.parse(decodeURIComponent(escape(atob(s)))); }
+        catch(e){ return null; }
+      }
+      // iOS 同步桥：prompt(actionJSON, "MsJSBridge") -> base64(JSON{data:...})
+      var nativePrompt = window.prompt;
+      window.prompt = function(msg, def){
+        if (def === 'MsJSBridge' || (msg && msg.indexOf('MsJSBridge') > -1)) {
+          var action = '';
+          try { action = JSON.parse(msg).action || ''; } catch(e) {}
+          var data = null;
+          if (action === 'isLogin' || action === 'isLoginSync') data = true;
+          else if (action === 'appVersion') data = '11.0800';
+          else if (action === 'getSystemInfo') data = {status:'0', model:'M2007J3SC', brand:'Xiaomi', osVersion:'13', appVersion:'11.0800'};
+          else if (action === 'getClientInfo') data = {status:'0', clientType:'android', channel:'general'};
+          else if (action === 'getUserInfo') data = {status:'0', mobile:'', userId:'', userAccount:'', provinceCode:'', ecsToken:''};
+          else data = {status:'0'};
+          return enc({data: data});
+        }
+        return nativePrompt ? nativePrompt.apply(window, arguments) : '';
+      };
+      // Android 同步桥（UA 已声明 Android，库会优先走这里）
+      window.AndroidMsJSBridge = {
+        execSync: function(s){
+          var a = null; try { a = JSON.parse(s); } catch(e) {}
+          var action = a && a.action || '';
+          var data = null;
+          if (action === 'isLogin' || action === 'isLoginSync') data = true;
+          else if (action === 'appVersion') data = '11.0800';
+          else if (action === 'getSystemInfo') data = {status:'0', model:'M2007J3SC', brand:'Xiaomi', osVersion:'13', appVersion:'11.0800'};
+          else if (action === 'getClientInfo') data = {status:'0', clientType:'android', channel:'general'};
+          else if (action === 'getUserInfo') data = {status:'0', mobile:'', userId:'', userAccount:'', provinceCode:'', ecsToken:''};
+          else data = {status:'0'};
+          return enc({data: data});
+        },
+        exec: function(s){
+          var a = null; try { a = JSON.parse(s); } catch(e) {}
+          if (!a || !a.callbackId) return;
+          var msg = enc({
+            callbackId: a.callbackId,
+            parameter: {status:'success', data: {status:'0', token:''}},
+            isKeepAlive: false
+          });
+          setTimeout(function(){
+            if (window.MsJSBridge && window.MsJSBridge.callbackFromNative) {
+              window.MsJSBridge.callbackFromNative(msg);
+            } else {
+              window.dispatchEvent(new MessageEvent('message', {
+                data: {type:'MessageFromNative', message: msg}
+              }));
+            }
+          }, 30);
+        }
+      };
+      window.webkit = window.webkit || {};
+      window.webkit.messageHandlers = window.webkit.messageHandlers || {};
+      if (!window.webkit.messageHandlers.MsJSBridge) {
+        window.webkit.messageHandlers.MsJSBridge = {
+          postMessage: function(msg){
+            var a = null; try { a = JSON.parse(msg); } catch(e) {}
+            if (!a || !a.callbackId) return;
+            var out = enc({
+              callbackId: a.callbackId,
+              parameter: {status:'success', data: {status:'0', action:a.action}},
+              isKeepAlive: false
+            });
+            setTimeout(function(){
+              if (window.MsJSBridge && window.MsJSBridge.callbackFromNative) {
+                window.MsJSBridge.callbackFromNative(out);
+              }
+            }, 30);
+          }
+        };
+      }
+    })();
+    """
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -150,7 +253,54 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if let u = webView.url?.absoluteString { deliver(u) }
+        webView.evaluateJavaScript(Self.tokenWatchJS, completionHandler: nil)
     }
+
+    /// 验证完成后 token 可能落在 location / localStorage / sessionStorage / DOM，
+    /// 注入定时器扫描并推送给原生，覆盖「不跳转只写本地」的风控实现。
+    private static let tokenWatchJS: String = """
+    (function(){
+      if (window.__ucTokenWatch) return;
+      window.__ucTokenWatch = true;
+      var key = /(?:resultToken|result_token|resulttoken|riskToken|verifyToken|validateToken|token|ticket)[=:'"\\s]+([A-Za-z0-9._~%\\-]{16,})/i;
+      function find(src){
+        if (!src) return '';
+        try {
+          var m = String(src).match(key);
+          if (m) return m[1];
+        } catch(e){}
+        return '';
+      }
+      function scan(){
+        var t = find(location.href);
+        if (!t) {
+          try {
+            for (var i=0;i<localStorage.length;i++){
+              t = find(localStorage.getItem(localStorage.key(i)));
+              if (t) break;
+            }
+          } catch(e){}
+        }
+        if (!t) {
+          try {
+            for (var j=0;j<sessionStorage.length;j++){
+              t = find(sessionStorage.getItem(sessionStorage.key(j)));
+              if (t) break;
+            }
+          } catch(e){}
+        }
+        if (!t && document.body) t = find(document.body.innerText);
+        if (t && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.unicomVerify) {
+          try {
+            window.webkit.messageHandlers.unicomVerify.postMessage({token:t, url:location.href});
+          } catch(e){}
+        }
+      }
+      var timer = setInterval(scan, 1200);
+      setTimeout(function(){ clearInterval(timer); }, 5*60*1000);
+      scan();
+    })();
+    """
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         hint.text = "验证页加载失败：\(error.localizedDescription)。可刷新或点「复制当前链接」。"
