@@ -38,6 +38,7 @@ final class AutoEngine {
             case "month": item = monthSign()
             case "red": item = redPacket()
             case "lottery": item = lottery()
+            case "market": item = wrap("权益超市", MarketService().run())
             default: item = ["name": id, "ok": false, "msg": "未知任务"]
             }
             results.append(item)
