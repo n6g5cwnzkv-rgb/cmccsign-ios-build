@@ -136,13 +136,13 @@ struct BridgeShim {
         importFile: function(){ call('importFile'); return 'OK'; },
         importHAR: function(t){ call('importHAR', t||''); return 'OK'; },
         setToken: function(t,a,m){ call('setToken', {token:t||'',appId:a||'',mobile:m||''}); return 'OK'; },
-        sms: function(step,m,c){ call('sms', {step:step||'send',mobile:m||'',code:c||''}); return 'OK'; },
+        sms: function(step,m,c,rt){ call('sms', {step:step||'send',mobile:m||'',code:c||'',resultToken:rt||''}); return 'OK'; },
         clear: function(){ call('clear'); return 'OK'; },
         openUrl: function(u){ call('openUrl', u||''); return 'OK'; },
         status: function(){ return jstr(LIVE.status || {has:false}); },
         logSnapshot: function(){ return LIVE.logs; },
         clearLog: function(){ LIVE.logs=''; return 'OK'; },
-        pyInfo: function(){ return '联通原生引擎 v1.0 · token登录 / HAR导入 / 短信登录 / 余量查询 / 6宫格签到 / 任务中心 / 月签'; }
+        pyInfo: function(){ return '联通原生引擎 v1.1 · token登录 / HAR导入 / 短信登录 / 双接口余量 / 6宫格签到 / 任务中心 / 月签 / 权益超市'; }
       };
     })();
     """
