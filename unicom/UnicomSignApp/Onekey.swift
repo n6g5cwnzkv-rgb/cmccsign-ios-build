@@ -13,12 +13,26 @@ struct UResponse {
     let headers: [String: String]
 }
 
+/// 禁用 302 跟随，用于 openPlatLineNew 抓 ticket
+private final class NoRedirectDelegate: NSObject, URLSessionDelegate,
+                                        URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 final class UnicomSession {
     static let shared = UnicomSession()
 
     static let ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_1_2 like Mac OS X) " +
         "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 " +
         "unicom{version:iphone_c@11.0503}"
+
+    private static let noRedirect = URLSession(
+        configuration: .ephemeral, delegate: NoRedirectDelegate(), delegateQueue: nil)
 
     private var conf: [String: Any] = [:]
     var onLog: ((String) -> Void)?
@@ -135,7 +149,7 @@ final class UnicomSession {
 
         let sem = DispatchSemaphore(value: 0)
         var result = UResponse(status: 0, body: "", json: nil, headers: [:])
-        let task = URLSession.shared.dataTask(with: req) { data, rsp, err in
+        let task = (follow ? URLSession.shared : Self.noRedirect).dataTask(with: req) { data, rsp, err in
             var hs: [String: String] = [:]
             if let h = rsp as? HTTPURLResponse {
                 for (k, v) in h.allHeaderFields { hs["\(k)"] = "\(v)" }
@@ -245,29 +259,41 @@ final class UnicomSession {
             return false
         }
         let aid = appId.isEmpty ? UCrypto.appId() : appId
+        let reqms = String(Int(Date().timeIntervalSince1970 * 1000))
+        // 对齐 v1.2.3 生产脚本：固定 androidId / step=dingshi / 毫秒 reqtime。
+        // 旧实现每次随机 uniqueIdentifier 触发风控，导致 ecs_token 换不到。
         let form: [String: String] = [
+            "isFirstInstall": "1",
+            "netWay": "Wifi",
+            "version": "android@11.0000",
             "token_online": token,
-            "reqtime": nowString(),
-            "appId": aid,
-            "version": "iphone_c@11.0503",
-            "step": "bindlist",
-            "isFirstInstall": "0",
-            "deviceModel": "iPhone14,6",
-            "uniqueIdentifier": "ios" + UCrypto.randomHex(32)
+            "provinceChanel": "general",
+            "deviceModel": "ALN-AL10",
+            "step": "dingshi",
+            "androidId": "291a7deb1d716b5a",
+            "reqtime": reqms,
+            "appId": aid
         ]
         let r = request("POST",
                         "https://m.client.10010.com/mobileService/onLine.htm",
-                        form: form)
-        guard let d = r.json as? [String: Any], "\(d["code"] ?? "")" == "0" else {
+                        form: form,
+                        headers: ["User-Agent":
+                            "Dalvik/2.1.0 (Linux; U; Android 12; Mi 10 Pro MIUI/21.11.3);unicom{version:android@11.0802}"])
+        guard let d = r.json as? [String: Any],
+              "\(d["code"] ?? "")" == "0" else {
             log("[登录] onLine.htm 失败 HTTP\(r.status) \(r.body.prefix(180))")
             return false
         }
         let m = "\(d["desmobile"] ?? "")"
         let ecs = "\(d["ecs_token"] ?? "")"
-        var ck = cookie
-        if !ecs.isEmpty && !ck.contains("ecs_token=") {
-            ck += (ck.isEmpty ? "" : "; ") + "ecs_token=\(ecs)"
+        guard !ecs.isEmpty else {
+            log("[登录] onLine 成功但无 ecs_token，后续查询会失败")
+            return false
         }
+        var ck = cookie
+        if !ck.contains("ecs_token=") { ck += (ck.isEmpty ? "" : "; ") + "ecs_token=\(ecs)" }
+        var t3 = ""
+        if let v = d["t3_token"] as? String { t3 = v }
         var province = ""
         if let list = d["list"] as? [[String: Any]], let first = list.first {
             province = "\(first["proName"] ?? "")"
@@ -275,6 +301,7 @@ final class UnicomSession {
         save([
             "mobile": m.isEmpty ? mobile : m,
             "ecs_token": ecs,
+            "t3_token": t3,
             "cookie": ck,
             "appId": aid,
             "province": province
@@ -283,32 +310,75 @@ final class UnicomSession {
         return true
     }
 
-    // MARK: - 余量查询
+    // MARK: - 余量查询（双接口：accountBalancenew 话费 + queryUserInfoSeven 余量）
     func queryOverview() -> [String: Any] {
-        if mobile.isEmpty || ecsToken.isEmpty { onlineLogin() }
+        // 票据过期时强制刷新：只判空会导致旧 ecs_token 一直被复用而查询失败
+        if token.isEmpty || ecsToken.isEmpty { _ = onlineLogin() }
+        var items: [[String: Any]] = []
+        var errs: [String] = []
+        let ecs = ecsToken
+
+        // 1) 话费余额（生产脚本主接口）
+        if !ecs.isEmpty {
+            let u = "https://m.client.10010.com/servicequerybusiness/balancenew/accountBalancenew.htm"
+            let r = request("GET", u, headers: [
+                "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 12; Mi 10 Pro MIUI/21.11.3);unicom{version:android@11.0802}",
+                "Cookie": "ecs_token=\(ecs)"
+            ])
+            if let d = r.json as? [String: Any], "\(d["code"] ?? "")" == "0000" {
+                let cur = "\(d["curntbalancecust"] ?? "0")"
+                let real = "\(d["realfeecust"] ?? "0")"
+                items.append(["title": "话费余额", "number": cur, "unit": "元"])
+                items.append(["title": "实时话费", "number": real, "unit": "元"])
+                if let pkgs = d["realTimeFeeSpecialFlagThree"] as? [[String: Any]] {
+                    for p in pkgs {
+                        let subs = p["subItems"] as? [[String: Any]] ?? []
+                        for s in subs {
+                            let bill = s["bill"] as? [String: Any] ?? [:]
+                            let name = "\(bill["integrateitem"] ?? "")"
+                            if name.isEmpty { continue }
+                            items.append(["title": name,
+                                          "number": "\(bill["realfee"] ?? "0")",
+                                          "unit": "元"])
+                        }
+                    }
+                }
+            } else {
+                errs.append("话费 HTTP\(r.status)")
+            }
+        }
+
+        // 2) 流量 / 语音 / 短信 / 积分
         var m = mobile
         if m.isEmpty { m = UCrypto.firstMatch("desmobiel=([0-9]{11})", in: cookie) }
-        guard !m.isEmpty else {
-            return ["ok": false, "msg": "未识别手机号，请先登录或导入 HAR"]
-        }
-        let url = "https://m.client.10010.com/mobileService/home/queryUserInfoSeven.htm" +
-            "?version=iphone_c@11.0503&desmobiel=\(m)&showType=3"
-        let r = request("GET", url)
-        guard let d = r.json as? [String: Any], "\(d["code"] ?? "")" == "Y",
-              let data = d["data"] as? [String: Any],
-              let list = data["dataList"] as? [[String: Any]] else {
-            log("[一键查] 余量接口失败 HTTP\(r.status) \(r.body.prefix(180))")
-            return ["ok": false, "msg": "余量接口返回异常 HTTP\(r.status)"]
-        }
-        var items: [[String: Any]] = []
-        for it in list {
-            items.append([
-                "title": "\(it["remainTitle"] ?? "")",
-                "number": "\(it["number"] ?? "")",
-                "unit": "\(it["unit"] ?? "")"
+        if !m.isEmpty {
+            let url = "https://m.client.10010.com/mobileService/home/queryUserInfoSeven.htm" +
+                "?version=iphone_c@11.0503&desmobiel=\(m)&showType=3"
+            let r = request("GET", url, headers: [
+                "Referer": "https://m.client.10010.com/"
             ])
+            if let d = r.json as? [String: Any], "\(d["code"] ?? "")" == "Y",
+               let data = d["data"] as? [String: Any],
+               let list = data["dataList"] as? [[String: Any]] {
+                for it in list {
+                    items.append([
+                        "title": "\(it["remainTitle"] ?? "")",
+                        "number": "\(it["number"] ?? "")",
+                        "unit": "\(it["unit"] ?? "")"
+                    ])
+                }
+            } else {
+                errs.append("余量 HTTP\(r.status)")
+            }
+        } else {
+            errs.append("未识别手机号")
         }
-        log("[一键查] 余量读取成功，\(items.count) 项")
+
+        guard !items.isEmpty else {
+            log("[一键查] 两个接口均无数据：\(errs.joined(separator: ", "))")
+            return ["ok": false, "msg": "查询失败：\(errs.joined(separator: ", "))。请重新导入 HAR 或刷新票据"]
+        }
+        log("[一键查] 成功，\(items.count) 项")
         return ["ok": true, "items": items, "mobile": mask(m)]
     }
 }
