@@ -15,6 +15,7 @@
 			C00000000000000000000033 /* SSOService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000032 /* SSOService.swift */; };
 			C00000000000000000000035 /* SeedService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000034 /* SeedService.swift */; };
 			C00000000000000000000037 /* MarketService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000036 /* MarketService.swift */; };
+			C00000000000000000000039 /* VerifyViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000038 /* VerifyViewController.swift */; };
 			C00000000000000000000018 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C0000000000000000000000B /* Assets.xcassets */; };
 			C00000000000000000000019 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = C0000000000000000000000C /* assets */; };
 		/* End PBXBuildFile section */
@@ -28,6 +29,7 @@
 			C00000000000000000000032 /* SSOService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SSOService.swift"; sourceTree = "<group>"; };
 			C00000000000000000000034 /* SeedService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SeedService.swift"; sourceTree = "<group>"; };
 			C00000000000000000000036 /* MarketService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MarketService.swift"; sourceTree = "<group>"; };
+			C00000000000000000000038 /* VerifyViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VerifyViewController.swift"; sourceTree = "<group>"; };
 			C0000000000000000000000B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 			C0000000000000000000000C /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = "<group>"; };
 			C0000000000000000000000D /* UnicomSignApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UnicomSignApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -68,6 +70,7 @@
 					C00000000000000000000032 /* SSOService.swift */,
 					C00000000000000000000034 /* SeedService.swift */,
 					C00000000000000000000036 /* MarketService.swift */,
+				C00000000000000000000038 /* VerifyViewController.swift */,
 					C0000000000000000000000B /* Assets.xcassets */,
 					C0000000000000000000000C /* assets */,
 				);
@@ -139,6 +142,7 @@
 					C00000000000000000000033 /* SSOService.swift in Sources */,
 					C00000000000000000000035 /* SeedService.swift in Sources */,
 					C00000000000000000000037 /* MarketService.swift in Sources */,
+				C00000000000000000000039 /* VerifyViewController.swift in Sources */,
 				);
 				runOnlyForDeploymentPostprocessing = 0;
 			};
