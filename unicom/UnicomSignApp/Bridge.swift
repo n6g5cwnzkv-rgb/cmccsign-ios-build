@@ -154,6 +154,7 @@ class Bridge: NSObject, WKScriptMessageHandler {
             DispatchQueue.main.async { [weak self] in
                 guard let self = self, let host = self.vc, let url = url else { return }
                 let verify = VerifyViewController(url: url)
+                verify.mobile = self.sms.mobileForVerify
                 verify.onToken = { [weak self] token, link in
                     self?.push("__onVerifyToken", ["token": token, "url": link])
                 }
