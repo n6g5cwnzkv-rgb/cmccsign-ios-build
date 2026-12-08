@@ -70,12 +70,16 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
         catch(e){ return ''; }
       }
       // 合成 viewStrongValue：type=1 短信滑块验证路径
+      function maskPhone(p){
+        if (!p || p.length < 11) return '';
+        return p.substring(0,3) + '****' + p.substring(7);
+      }
       function viewStrong(){
         return {
           type:"1",
           mobile: PHONE,
-          curNum: PHONE ? PHONE.replace(/(\d{3})\d{4}(\d{4})/,'$1****$2') : '',
-          num: PHONE ? PHONE.replace(/(\d{3})\d{4}(\d{4})/,'$1****$2') : '',
+          curNum: maskPhone(PHONE),
+          num: maskPhone(PHONE),
           checkUUid:'',
           mainDesc:'为确保是您本人操作，请完成安全验证',
           secDesc:'请使用短信验证码完成验证',
