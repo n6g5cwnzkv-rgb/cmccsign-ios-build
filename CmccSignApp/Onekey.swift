@@ -84,6 +84,29 @@ class OnekeyService {
     /* v2.22：现签失败后 60 秒内不再重试。首页一次拉 5~6 个接口，
        旧版每个接口撞 410000 都现签一次，直接把账号打到 233031/214100 风控。 */
     private var refreshCooldownUntil: TimeInterval = 0
+    /* v2.24：公开项目风控实测——214100 静默 2h / 214103 静默 24h（需人脸解封）。
+       落盘到沙盒，重启后仍静默，避免高频 autoLogin 把手机 App 一起封掉。 */
+    private static let riskStateURL: URL = {
+        let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        return d.appendingPathComponent("cmcc_risk_state.json")
+    }()
+    private static let riskSilence: [String: TimeInterval] = [
+        "214100": 2 * 3600, "214103": 24 * 3600
+    ]
+    private func riskBlockRemaining() -> (code: String, seconds: Int)? {
+        guard let raw = try? Data(contentsOf: Self.riskStateURL),
+              let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any],
+              let until = j["until"] as? Double, Date().timeIntervalSince1970 < until else { return nil }
+        return (String(describing: j["code"] ?? ""), Int(until - Date().timeIntervalSince1970))
+    }
+    private func markRisk(_ code: String) {
+        guard let dur = Self.riskSilence[code] else { return }
+        let j: [String: Any] = ["code": code,
+                                "until": Date().timeIntervalSince1970 + dur,
+                                "at": Self.nowString()]
+        try? JSONSerialization.data(withJSONObject: j, options: [.prettyPrinted])
+            .write(to: Self.riskStateURL, options: .atomic)
+    }
 
     /// 用户导入的凭证落盘位置（App 沙盒 Documents，不上传）
     static var importURL: URL {
@@ -479,6 +502,12 @@ class OnekeyService {
     /// v2.19：一键查会话 410000 时，用 autoLogin 信封现签一张新 JSESSIONID。
     /// 算法对齐活跃项目 margrop/ha-china-mobile 与 mli84/cmcc-auto-checkin。
     private func refreshSession() throws {
+        // v2.24：风控静默优先于信封校验，静默期内一次都不发 autoLogin
+        if let risk = riskBlockRemaining() {
+            throw NSError(domain: "onekey", code: -9,
+                          userInfo: [NSLocalizedDescriptionKey:
+                            "风控静默中（\(risk.code)，剩余 \(risk.seconds)s），暂不现签"])
+        }
         guard !autoLoginPlain.isEmpty else {
             throw NSError(domain: "onekey", code: -2,
                           userInfo: [NSLocalizedDescriptionKey: "自动登录信封缺失，请更新 CMCC_BOOTSTRAP"])
@@ -537,6 +566,7 @@ class OnekeyService {
         }
         let code = String(describing: obj["retCode"] ?? "")
         guard code == "000000" else {
+            markRisk(code)   // v2.24: 214100/214103 落盘静默；其余码不静默
             let desc = String(describing: obj["retDesc"] ?? "")
             throw NSError(domain: "onekey", code: -3,
                           userInfo: [NSLocalizedDescriptionKey: "自动登录 \(code) \(desc)".trimmingCharacters(in: .whitespaces)])
