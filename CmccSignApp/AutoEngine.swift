@@ -402,12 +402,12 @@ class AutoEngine {
     private struct ExtraAct {
         let name: String
         let component: String
-        let entry: String
         let walletKey: String
         let cost: Int
         let countKey: String?       // 周六游戏币用 remain 上限；winRemain 类为 nil
         let weekday: Int?           // ISO 周几，追剧=7；nil 不限制
         let stopOnMiss: Bool
+        let entry: String           // 必须最后：与 initialize 调用参数顺序一致
     }
     private static let extraActs: [ExtraAct] = [
         ExtraAct(name: "周六游戏中心", component: "50HQAg0-9YaSW4St7MDT",
