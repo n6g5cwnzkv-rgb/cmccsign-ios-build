@@ -130,6 +130,8 @@ struct BridgeShim {
       window.__onSmsDone = function(s){ if (window.__renderSms) window.__renderSms(s); };
       window.__onHarDone = function(s){ if (window.__renderSms) window.__renderSms(s); };
       window.__onVerifyToken = function(s){ if (window.__renderVerifyToken) window.__renderVerifyToken(s); };
+      window.__onTokenHelperDone = function(s){ if (window.__renderTokenHelperDone) window.__renderTokenHelperDone(s); };
+      window.__onHelperSend = function(s){ if (window.__renderHelperSend) window.__renderHelperSend(s); };
       window.UNICOM = {
         query: function(){ call('query'); return 'OK'; },
         run: function(ids){ call('run', ids||[]); return 'OK'; },
@@ -140,10 +142,12 @@ struct BridgeShim {
         sms: function(step,m,c,rt){ call('sms', {step:step||'send',mobile:m||'',code:c||'',resultToken:rt||''}); return 'OK'; },
         clear: function(){ call('clear'); return 'OK'; },
         openUrl: function(u){ call('openUrl', u||''); return 'OK'; },
+        openTokenHelper: function(){ call('openTokenHelper'); return 'OK'; },
+        helperAuto: function(step,m,c){ call('helperAuto', {step:step||'send',mobile:m||'',code:c||''}); return 'OK'; },
         status: function(){ return jstr(LIVE.status || {has:false}); },
         logSnapshot: function(){ return LIVE.logs; },
         clearLog: function(){ LIVE.logs=''; return 'OK'; },
-        pyInfo: function(){ return '联通原生引擎 v1.2 · token登录 / HAR导入 / 短信登录(内嵌验证页+token自动回填) / 双接口余量 / 6宫格签到 / 任务中心 / 月签 / 权益超市'; }
+        pyInfo: function(){ return '联通原生引擎 v1.6 · 科技梦幻玻璃面板 / 验证码助手自动回填 / HAR / 短信登录 / 双接口余量 / 签到任务中心 / 月签 / 权益超市双特权 / 福利商城九宫格 / 好运开转'; }
       };
     })();
     """
