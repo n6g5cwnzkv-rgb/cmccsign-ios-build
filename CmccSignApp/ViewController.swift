@@ -157,7 +157,7 @@ struct BridgeShim {
         goldConfig: function(){ return j(prefs.gold); },
         logSnapshot: function(){ return prefs.logs; },
         longTermStatus: function(){ return LIVE.ssoStatus || j(prefs.longterm); },
-        pyInfo: function(){ return 'Swift 原生引擎 v2.23 · 流量单位修正(MB→GB) / 顶层autoLogin信封 / 续期冷却 / 一键查现签 / 周三纯签到'; },
+        pyInfo: function(){ return 'Swift 原生引擎 v2.24 · 拓展活动抽奖(winRemain修复/掼蛋/追剧周日) / 风控静默(214100=2h,214103=24h) / 流量单位修正 / 顶层autoLogin信封 / 一键查现签'; },
         seedStatus: function(){ return j(prefs.seed); },
         ticketStatus: function(){ var t = {}; for (var k in prefs.ticket) t[k]=prefs.ticket[k]; t.autoRenew = !!prefs.auto; return j(t); },
         webHallStatus: function(){ return j(prefs.webhall); },
