@@ -401,8 +401,8 @@ class AutoEngine {
 
     private struct ExtraAct {
         let name: String
-        let entry: String
         let component: String
+        let entry: String
         let walletKey: String
         let cost: Int
         let countKey: String?       // 周六游戏币用 remain 上限；winRemain 类为 nil
@@ -429,7 +429,7 @@ class AutoEngine {
 
     private func isoWeekday() -> Int {
         var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
+        cal.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
         let w = cal.component(.weekday, from: Date())   // 1=周日 ... 7=周六
         return (w + 5) % 7 + 1                          // 转 ISO：1=周一 ... 7=周日
     }
