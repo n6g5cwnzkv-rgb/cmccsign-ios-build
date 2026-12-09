@@ -108,6 +108,18 @@ class OnekeyService {
             .write(to: Self.riskStateURL, options: .atomic)
     }
 
+    /// v2.25：随包携带的最新 wx 签到会话（来自当日 HAR），只在比沙盒导入更新时覆盖。
+    static func bundledWxSession() -> [String: Any]? {
+        guard let u = Bundle.main.url(forResource: "wxsession", withExtension: "json", subdirectory: "assets"),
+              let raw = try? Data(contentsOf: u),
+              let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] else { return nil }
+        return j
+    }
+
+    /// v2.25：灵犀超级加倍令牌（HAR 若带 lingxi_sign_token 才会写入）
+    private var lingxiToken = ""
+    var wxLingxiToken: String { lingxiToken }
+
     /// 用户导入的凭证落盘位置（App 沙盒 Documents，不上传）
     static var importURL: URL {
         let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
@@ -123,6 +135,8 @@ class OnekeyService {
         // 旧模板/cookie 早已失效却一直被优先读取，导致首页数据始终为空。
         // 现在只要 CI 注入的引导凭证有效，就优先用它；只有 wxCookie 继承沙盒里
         // 被 SSO 换票刷新过的最新值，保证一键查与登录态都 fresh。
+        let bundledWX = Self.bundledWxSession()
+        let bundledStamp = bundledWX?["capturedAt"] as? String ?? ""
         let imported = Self.importURL
         var importedConf: [String: Any]? = nil
         if FileManager.default.fileExists(atPath: imported.path),
@@ -130,6 +144,12 @@ class OnekeyService {
            let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] {
             importedConf = j["onekey"] as? [String: Any] ?? j
         }
+        let importedStamp = importedConf?["capturedAt"] as? String ?? ""
+        let preferBundled = (bundledWX?["wxCookie"] as? String ?? "").contains("QWHD_SESSION_TOKEN=")
+            && (importedStamp.isEmpty || importedStamp < bundledStamp)
+        lingxiToken = (bundledWX?["lingxiToken"] as? String ?? "").isEmpty
+            ? (importedConf?["lingxiToken"] as? String ?? "")
+            : (bundledWX?["lingxiToken"] as? String ?? "")
         if let boot = BootstrapConfig.onekey,
            let bt = boot["template"] as? [String: Any], !(bt["xk"] as? String ?? "").isEmpty {
             var bootConf = boot
@@ -139,6 +159,11 @@ class OnekeyService {
             // wxCookie 优先用沙盒里 SSO 换票后写回的最新值
             wxCookie = (importedConf?["wxCookie"] as? String ?? boot["wxCookie"] as? String ?? "")
             wxUA = (importedConf?["wxUA"] as? String ?? boot["wxUA"] as? String ?? "")
+            if preferBundled, let bc = bundledWX?["wxCookie"] as? String {
+                wxCookie = bc
+                if let bu = bundledWX?["wxUA"] as? String, !bu.isEmpty { wxUA = bu }
+            }
+
             /* v2.22：信封在 bootstrap 顶层，v2.21 只找 onekey.autoLogin → 必丢。 */
             applyAutoLogin(BootstrapConfig.autoLogin ?? (boot["autoLogin"] as? [String: Any]))
             /* v2.22：续期成功写回的 cookie 要比抓包模板优先，否则重启后又拿旧 JSESSIONID 撞 410000。 */
@@ -157,6 +182,11 @@ class OnekeyService {
             tpl = conf["template"] as? [String: Any]
             wxCookie = conf["wxCookie"] as? String ?? ""
             wxUA = conf["wxUA"] as? String ?? ""
+            if preferBundled, let bc = bundledWX?["wxCookie"] as? String {
+                wxCookie = bc
+                if let bu = bundledWX?["wxUA"] as? String, !bu.isEmpty { wxUA = bu }
+            }
+
             applyAutoLogin(conf["autoLogin"] as? [String: Any])
             fromImport = hasTemplate()
             return
@@ -170,6 +200,11 @@ class OnekeyService {
         tpl = conf["template"] as? [String: Any]
         wxCookie = conf["wxCookie"] as? String ?? ""
         wxUA = conf["wxUA"] as? String ?? ""
+            if preferBundled, let bc = bundledWX?["wxCookie"] as? String {
+                wxCookie = bc
+                if let bu = bundledWX?["wxUA"] as? String, !bu.isEmpty { wxUA = bu }
+            }
+
         // 内置 seed.json 是脱敏占位（xk 为空），不算用户导入
         fromImport = false
     }
