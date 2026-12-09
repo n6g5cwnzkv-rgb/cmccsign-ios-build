@@ -396,12 +396,106 @@ class AutoEngine {
         }
     }
 
+    // MARK: - v2.24 拓展活动（移植 wsng911/CMCC-sign / yuriyoung997 v1.6.2 修复）
+    // 三项真修复：wallet_key remain→winRemain（旧版次数恒为0）、game666 补抽奖、追剧抽奖周日窗口。
+
+    private struct ExtraAct {
+        let name: String
+        let entry: String
+        let component: String
+        let walletKey: String
+        let cost: Int
+        let countKey: String?       // 周六游戏币用 remain 上限；winRemain 类为 nil
+        let weekday: Int?           // ISO 周几，追剧=7；nil 不限制
+        let stopOnMiss: Bool
+    }
+    private static let extraActs: [ExtraAct] = [
+        ExtraAct(name: "周六游戏中心", component: "50HQAg0-9YaSW4St7MDT",
+                 walletKey: "remainGameVal", cost: 10, countKey: "remain",
+                 weekday: nil, stopOnMiss: true,
+                 entry: "https://wx.10086.cn/qwhdhub/diy-client/1126086939?A_C_CODE=pXMkQhEmZ7&channelId=P00000119581"),
+        ExtraAct(name: "追剧领福利", component: "4EC96l0-9btuobajC9Yu",
+                 walletKey: "winRemain", cost: 1, countKey: nil,
+                 weekday: 7, stopOnMiss: false,
+                 entry: "https://wx.10086.cn/qwhdhub/diy-client/1126082530?A_C_CODE=10hep1ZhkL&channelId=P00000119581"),
+        ExtraAct(name: "全民掼蛋挑战赛", component: "7M6vIq0-TFMj5T-ZGjks",
+                 walletKey: "winRemain", cost: 1, countKey: nil,
+                 weekday: nil, stopOnMiss: false,
+                 entry: "https://wx.10086.cn/qwhdhub/diy-client/1126090514?A_C_CODE=aEvxYYAV3C&channelId=P00000119581")
+    ]
+    private static let cmliveBase = "https://v.cmcc-cs.cn/cmlive/api"
+    private static let cmliveSourceID = "017027"
+    private static let videoRef = "https://v.cmcc-cs.cn/cmlive/live/feed?id=102518&cmliveChannelId=203&belongChannelId=203&secondChannel=spr&openSelfResearch=1&tagId=157&jtCode=1"
+
+    private func isoWeekday() -> Int {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
+        let w = cal.component(.weekday, from: Date())   // 1=周日 ... 7=周六
+        return (w + 5) % 7 + 1                          // 转 ISO：1=周一 ... 7=周日
+    }
+
+    /// GET 请求（拓展活动任务清单/抽奖次数/签到状态均为 GET）
+    @discardableResult
+    private func get(_ path: String, referer: String? = nil,
+                     extraHeaders: [String: String] = [:]) -> [String: Any] {
+        let url = path.hasPrefix("http") ? path : Self.base + (path.hasPrefix("/") ? path : "/" + path)
+        guard let u = URL(string: url) else { return ["code": "BAD_URL"] }
+        var req = URLRequest(url: u)
+        req.httpMethod = "GET"
+        req.timeoutInterval = 20
+        var h = headers(referer)
+        for (k, v) in extraHeaders { h[k] = v }
+        for (k, v) in h { req.setValue(v, forHTTPHeaderField: k) }
+        do {
+            let (d, resp) = try URLSession.shared.synchronousDataTask(with: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            guard code == 200 else {
+                netCount += 1
+                return ["code": "NET_ERROR", "msg": "HTTP \(code)"]
+            }
+            return parseJSON(String(data: d, encoding: .utf8) ?? "") ?? ["code": "PARSE_ERROR"]
+        } catch {
+            netCount += 1
+            return ["code": "NET_ERROR", "msg": error.localizedDescription]
+        }
+    }
+
+    /// 活动扩展 POST（可覆盖 Referer / 额外头）
+    @discardableResult
+    private func postEx(_ path: String, _ body: [String: Any] = [:],
+                        referer: String?, extraHeaders: [String: String] = [:]) -> [String: Any] {
+        if dry { skipCount += 1; log("  [dry] POST \(path)"); return ["code": "DRY_RUN"] }
+        let url = path.hasPrefix("http") ? path : Self.base + (path.hasPrefix("/") ? path : "/" + path)
+        guard let u = URL(string: url) else { return ["code": "BAD_URL"] }
+        var req = URLRequest(url: u)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 20
+        var h = headers(referer)
+        for (k, v) in extraHeaders { h[k] = v }
+        for (k, v) in h { req.setValue(v, forHTTPHeaderField: k) }
+        if let b = try? JSONSerialization.data(withJSONObject: body, options: []) { req.httpBody = b }
+        writes += 1
+        do {
+            let (d, resp) = try URLSession.shared.synchronousDataTask(with: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            guard code == 200 else {
+                netCount += 1
+                return ["code": "NET_ERROR", "msg": "HTTP \(code)"]
+            }
+            return parseJSON(String(data: d, encoding: .utf8) ?? "") ?? ["code": "PARSE_ERROR"]
+        } catch {
+            netCount += 1
+            return ["code": "NET_ERROR", "msg": error.localizedDescription]
+        }
+    }
+
     // MARK: - v2.20 游戏打卡 / 限时券（2026-12-07 13:53 HAR 实证）
 
     private static let gameRef = "https://wx.10086.cn/qwhdhub/diy-client/1126086939?A_C_CODE=pXMkQhEmZ7&channelId=P00000003906"
 
     func gameClockIn() {
-        log("== 移动游戏中心 · 每日打卡 ==")
+        log("== 移动游戏中心 · 每日打卡 + 游戏币抽奖 ==")
+        // v2.24：打卡后顺手花掉游戏币（公开版修复：旧版只攒不抽）
         let st = post("https://wx.10086.cn/qwhdhub/api/diySaturdayGame/getClockInStatus",
                       [:], write: false, referer: Self.gameRef)
         guard isOK(st) else {
@@ -429,6 +523,177 @@ class AutoEngine {
             failCount += 1
             log("  游戏打卡失败：\(msg(r))")
         }
+        extraLottery(Self.extraActs[0], referer: Self.gameRef)
+    }
+
+    /// 通用 diyLottery 抽奖（wallet_key 已修复为 winRemain/remainGameVal）
+    private func extraLottery(_ act: ExtraAct, referer: String) {
+        let remPath = "/qwhdhub/diyLottery/period/remain/\(act.component)"
+        let rem = get(remPath, referer: referer)
+        guard isOK(rem) else {
+            log("  [\(act.name)] 抽奖次数查询失败：\(msg(rem))")
+            return
+        }
+        let d = data(rem)
+        let wallet = intVal(d[act.walletKey])
+        var n = wallet / max(act.cost, 1)
+        if let ck = act.countKey { n = min(n, intVal(d[ck])) }
+        log("  [\(act.name)] 抽奖余额 \(wallet)（\(act.cost)/次）→ 可抽 \(n) 次")
+        if let wd = act.weekday, isoWeekday() != wd {
+            log("    未到窗口（周 \(wd) 开放），本次不消耗")
+            return
+        }
+        guard n > 0 else { return }
+        if dry { log("  [dry] 本应抽奖 \(n) 次"); return }
+        for _ in 0..<n {
+            guard active() else { break }
+            let r = get("/qwhdhub/diyLottery/lotterySafely/\(act.component)", referer: referer)
+            if isOK(r), let arr = r["data"] as? [[String: Any]],
+               let prize = arr.first?["prizeName"] as? String, !prize.isEmpty {
+                okCount += 1
+                log("    ✓ \(prize)")
+            } else if r["code"] as? String == "NOT_WON" || isOK(r) {
+                skipCount += 1
+                log("    未中奖" + (act.stopOnMiss ? "（停）" : ""))
+                if act.stopOnMiss { break }
+            } else {
+                failCount += 1
+                log("    抽奖失败：\(msg(r))")
+                break
+            }
+            Thread.sleep(forTimeInterval: Double.random(in: 1.2...2.8))
+        }
+    }
+
+    /// diyTask 代币任务：做完立刻回查 taskStage 确认，未确认不算成功
+    private func extraTasks(_ act: ExtraAct, referer: String) {
+        let path = "/qwhdhub/diyTask/list/\(act.component)"
+        let list = get(path, referer: referer)
+        guard let tasks = list["data"] as? [[String: Any]] else {
+            log("  [\(act.name)] 代币任务清单获取失败：\(msg(list))")
+            return
+        }
+        let todo = tasks.filter { String(describing: $0["taskStage"] ?? "") == "UNDO" }
+        if todo.isEmpty || dry {
+            log("  [\(act.name)] 代币任务 \(tasks.count) 个，待办 \(todo.count) 个")
+            return
+        }
+        var done = 0
+        for t in todo {
+            guard active() else { break }
+            let tid = String(describing: t["taskId"] ?? "")
+            guard !tid.isEmpty else { continue }
+            _ = postEx("/qwhdhub/diyTask/finish/\(tid)", [:], referer: referer)
+            let chk = get(path, referer: referer)
+            let cur = (chk["data"] as? [[String: Any]] ?? []).first {
+                String(describing: $0["taskId"] ?? "") == tid
+            }
+            if cur == nil || String(describing: cur?["taskStage"] ?? "") == "DONE" {
+                done += 1
+                okCount += 1
+            }
+            Thread.sleep(forTimeInterval: Double.random(in: 1.0...2.5))
+        }
+        log("  [\(act.name)] 代币任务待办 \(todo.count) 个，完成 \(done) 个")
+    }
+
+    /// 追剧领福利：签到 + cmlive 视频站每日视频任务
+    private func videoDay(referer: String) {
+        let query = "/qwhdhub/api/diyVideoDayRedesign/sign/querySignStatus"
+        let st = get(query, referer: referer)
+        let signed = String(describing: data(st)["todaySignFlag"] ?? "") == "1"
+        if signed {
+            skipCount += 1
+            log("  [追剧领福利] 今日已签到")
+        } else if dry {
+            log("  [dry] [追剧领福利] 本应签到一次")
+        } else {
+            let r = get("/qwhdhub/api/diyVideoDayRedesign/sign/doSign", referer: referer)
+            if isOK(r) { okCount += 1; log("  [追剧领福利] 签到成功") }
+            else { failCount += 1; log("  [追剧领福利] 签到失败：\(msg(r))") }
+        }
+        // 视频任务清单
+        let tl = get("/qwhdhub/api/diyVideoDayRedesign/task/queryDiyVideoTask", referer: referer)
+        guard isOK(tl) else { log("  [追剧领福利] 视频任务清单失败：\(msg(tl))"); return }
+        let todo = (data(tl)["undoTodayTaskList"] as? [[String: Any]] ?? []).filter {
+            String(describing: $0["taskStage"] ?? "") == "UNDO" && intVal($0["todayRemain"]) > 0
+        }
+        if todo.isEmpty { log("  [追剧领福利] 视频任务今日已完成"); return }
+        if dry { log("  [dry] [追剧领福利] 视频任务待办 \(todo.count) 个"); return }
+        guard let jwt = cmliveLogin(referer: referer) else {
+            log("  [追剧领福利] 视频站登录失败，跳过视频任务")
+            return
+        }
+        var ok = 0
+        for _ in 0..<min(todo.count, 5) {
+            guard active() else { break }
+            let cur = get("/qwhdhub/api/diyVideoDayRedesign/task/queryDiyVideoTask", referer: referer)
+            let nowTodo = (data(cur)["undoTodayTaskList"] as? [[String: Any]] ?? []).filter {
+                String(describing: $0["taskStage"] ?? "") == "UNDO" && intVal($0["todayRemain"]) > 0
+            }
+            guard let task = nowTodo.first else { break }
+            let name = task["name"] as? String ?? "看精彩视频"
+            var jt = String(describing: task["param"] ?? "")
+            if !jt.hasPrefix("QWHD_"), let tid = task["taskId"] { jt = "QWHD_\(tid)" }
+            guard !jt.isEmpty else { log("    \(name) 缺少 jtToken"); break }
+            let ref = Self.videoRef + "&jtToken=" + jt
+            let auth = ["authorization": jwt, "origin": "https://v.cmcc-cs.cn",
+                        "x-requested-with": "XMLHttpRequest"]
+            // token 走 querystring
+            let qinfo = get("\(Self.cmliveBase)/advert/lottery/getFiveMinuteTaskInfo?token=\(jt)",
+                            referer: ref, extraHeaders: auth)
+            let obj = qinfo["object"] as? [String: Any] ?? [:]
+            guard String(describing: qinfo["rtnCode"] ?? "") == "0",
+                  String(describing: obj["code"] ?? "") == "SUCCESS",
+                  let dd = obj["data"] as? [String: Any] else {
+                log("    \(name) 取任务失败：\(qinfo["rtnCode"] ?? "") \(msg(obj))")
+                break
+            }
+            let status = String(describing: dd["status"] ?? "")
+            if status == "0" { ok += 1; Thread.sleep(forTimeInterval: 1); continue }
+            guard status == "1", let ct = dd["cToken"] as? String, !ct.isEmpty else {
+                log("    \(name) 状态异常：\(status)")
+                break
+            }
+            let fin = get("\(Self.cmliveBase)/advert/lottery/fiveMinuteTaskFinish?token=\(ct)",
+                          referer: ref, extraHeaders: auth)
+            let fobj = fin["object"] as? [String: Any] ?? [:]
+            if String(describing: fin["rtnCode"] ?? "") == "0", fobj["data"] != nil {
+                ok += 1; log("    \(name) 完成 ✓")
+            } else {
+                log("    \(name) 上报失败：\(fin["rtnCode"] ?? "") \(msg(fobj))")
+                break
+            }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        log("  [追剧领福利] 视频任务完成 \(ok) 次")
+    }
+
+    /// cmlive 视频站换票：YDRZ token → cmpassLoginByCmToken → jwt
+    private func cmliveLogin(referer: String) -> String? {
+        let y = get("/qwhdhub/user/getYDRZToken?targetSourceId=\(Self.cmliveSourceID)", referer: referer)
+        guard isOK(y), let ydrz = data(y)["data"] as? String, !ydrz.isEmpty else { return nil }
+        let auth = ["origin": "https://v.cmcc-cs.cn", "x-requested-with": "XMLHttpRequest",
+                    "accept-language": "zh-CN,zh-Hans;q=0.9"]
+        let r = postEx("\(Self.cmliveBase)/user/auth/cmpassLoginByCmToken",
+                       ["cmpassToken": ydrz], referer: Self.videoRef, extraHeaders: auth)
+        guard String(describing: r["rtnCode"] ?? "") == "0",
+              let jwt = r["object"] as? String, !jwt.isEmpty else { return nil }
+        return jwt
+    }
+
+    /// 三个拓展活动的统一入口（追剧/掼蛋本地此前完全没有）
+    func extraActivities() {
+        log("== 拓展活动 · 追剧领福利 / 全民掼蛋 ==")
+        guard active() else { return }
+        let video = Self.extraActs[1]
+        videoDay(referer: video.entry)
+        extraTasks(video, referer: video.entry)
+        extraLottery(video, referer: video.entry)
+        guard active() else { return }
+        let g666 = Self.extraActs[2]
+        extraTasks(g666, referer: g666.entry)
+        extraLottery(g666, referer: g666.entry)
     }
 
     /// v2.21：周三充值日 —— 只做「浏览签到活动页面」(llym) 纯签到，
@@ -510,6 +775,7 @@ class AutoEngine {
             case "keepalive": keepalive()
             case "seed": seedRefresh()
             case "game": gameClockIn()
+            case "extra": extraActivities()
             case "seckill": seckillCoupons()
             case "lucky":
                 let seed = SeedService()
