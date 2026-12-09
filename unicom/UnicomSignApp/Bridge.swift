@@ -15,6 +15,7 @@ class Bridge: NSObject, WKScriptMessageHandler {
     private let engine = AutoEngine()
     private let market = MarketService()
     private var running = false
+    private var helperAppId = ""
 
     init(vc: ViewController) {
         self.vc = vc
@@ -143,6 +144,77 @@ class Bridge: NSObject, WKScriptMessageHandler {
                 }
             }
 
+        case "helperAuto":
+            // 原生直调在线助手 API: 发码 / 用短信码登录并自动回填凭证
+            guard let d = arg as? [String: Any] else { return }
+            let step = "\(d["step"] ?? "send")"
+            let phone = "\(d["mobile"] ?? "")"
+            let smsCode = "\(d["code"] ?? "")"
+            if helperAppId.isEmpty { helperAppId = UCrypto.appId() }
+            let base = TokenHelperViewController.helperURL
+            let payload: [String: Any] = step == "send"
+                ? ["phone": phone, "appid": helperAppId, "resultToken": ""]
+                : ["phone": phone, "code": smsCode, "appid": helperAppId]
+            let url = base + "?action=" + (step == "send" ? "send" : "login")
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                guard let self = self else { return }
+                let r = self.sess.request("POST", url, json: payload,
+                                          headers: ["Content-Type": "application/json"],
+                                          cookieOverride: "")
+                if step == "send" {
+                    let j = r.json as? [String: Any] ?? [:]
+                    let ok = "\(j["status"] ?? "")" == "success"
+                    let msg = "\(j["msg"] ?? (ok ? "验证码已发送" : "发送失败"))"
+                    self.sess.log("[助手] \(msg)")
+                    self.push("__onHelperSend", ["ok": ok, "msg": msg])
+                    if !ok { self.openHelperPage() }
+                } else {
+                    let j = r.json as? [String: Any] ?? [:]
+                    guard "\(j["status"] ?? "")" == "success",
+                          let c = TokenHelperViewController.parse("\(j["full"] ?? "")") else {
+                        let msg = "\(j["msg"] ?? "助手登录失败")"
+                        self.sess.log("[助手] \(msg)")
+                        self.push("__onTokenHelperDone", ["ok": false, "msg": msg])
+                        return
+                    }
+                    self.sess.setCredential(token: c.0, appId: c.1, mobile: c.2, cookie: "")
+                    _ = self.sess.onlineLogin()
+                    self.sess.log("[助手] 短信验证码登录成功，凭证已自动回填")
+                    self.pushStatus()
+                    self.push("__onTokenHelperDone", [
+                        "ok": true, "token": c.0, "appId": c.1,
+                        "mobile": c.2, "ecs": c.3
+                    ])
+                }
+            }
+
+        case "openTokenHelper":
+            self.openHelperPage()
+
+        case "openTokenHelperLegacy":
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, let host = self.vc else { return }
+                let helper = TokenHelperViewController()
+                helper.modalPresentationStyle = .fullScreen
+                helper.onCredential = { [weak self] token, appId, mobile, ecs in
+                    guard let self = self else { return }
+                    self.sess.setCredential(
+                        token: token,
+                        appId: appId.isEmpty ? UCrypto.appId() : appId,
+                        mobile: mobile,
+                        cookie: ""
+                    )
+                    _ = self.sess.onlineLogin()
+                    self.sess.log("[凭证] 在线助手已回填 token_online，正在换取 ecs_token")
+                    self.pushStatus()
+                    self.push("__onTokenHelperDone", [
+                        "ok": true, "token": token, "appId": appId,
+                        "mobile": mobile, "ecs": ecs
+                    ])
+                }
+                host.present(helper, animated: true)
+            }
+
         case "clear":
             sess.clear()
             pushStatus()
@@ -163,6 +235,31 @@ class Bridge: NSObject, WKScriptMessageHandler {
 
         default:
             break
+        }
+    }
+
+    private func openHelperPage() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let host = self.vc else { return }
+            let helper = TokenHelperViewController()
+            helper.modalPresentationStyle = .fullScreen
+            helper.onCredential = { [weak self] token, appId, mobile, ecs in
+                guard let self = self else { return }
+                self.sess.setCredential(
+                    token: token,
+                    appId: appId.isEmpty ? UCrypto.appId() : appId,
+                    mobile: mobile,
+                    cookie: ""
+                )
+                _ = self.sess.onlineLogin()
+                self.sess.log("[凭证] 在线助手已回填 token_online，正在换取 ecs_token")
+                self.pushStatus()
+                self.push("__onTokenHelperDone", [
+                    "ok": true, "token": token, "appId": appId,
+                    "mobile": mobile, "ecs": ecs
+                ])
+            }
+            host.present(helper, animated: true)
         }
     }
 
