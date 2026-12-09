@@ -9,7 +9,7 @@
 import UIKit
 import WebKit
 
-final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UITextFieldDelegate {
 
     private lazy var web: WKWebView = {
         let cfg = WKWebViewConfiguration()
@@ -30,6 +30,8 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
     }()
     private let initialURL: URL
     private let hint = UILabel()
+    private let tokenField = UITextField()
+    private let submitBtn = UIButton(type: .system)
     var onToken: ((String, String) -> Void)?
     var mobile: String = ""
     private static let bridgeName = "unicomVerify"
@@ -63,6 +65,54 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
     private var bridgePolyfill: String {
       let phone = mobile
       return """
+    // 会话补齐：从 URL 取 resultToken / mobile，主动初始化加密头
+    (function(){
+      function q(n){var m=new RegExp('[?&]'+n+'=([^&]+)').exec(location.href);return m?decodeURIComponent(m[1]):'';}
+      var rt=q('resultToken')||q('result_token')||q('ticket')||'';
+      var mob=q('mobile')||'';
+      if(rt) window.__ucUrlToken=rt;
+      if(mob && mob.length===11) window.__ucUrlMobile=mob;
+      var crypto=null,busy=false,storeDone=false;
+      var oopen=XMLHttpRequest.prototype.open,
+          osend=XMLHttpRequest.prototype.send,
+          ohead=XMLHttpRequest.prototype.setRequestHeader;
+      XMLHttpRequest.prototype.open=function(m,u){this.__ucUrl=String(u||'');return oopen.apply(this,arguments)};
+      XMLHttpRequest.prototype.setRequestHeader=function(k,v){
+        if((k==='encrypt-key'||k==='scene-key')&&(!v||v==='')&&crypto){
+          v=(k==='encrypt-key')?(crypto.paramKey||''):(crypto.scene||'');
+        }
+        return ohead.call(this,k,v);
+      };
+      XMLHttpRequest.prototype.send=function(b){
+        var self=this;
+        if((this.__ucUrl||'').indexOf('chartCaptcha')>=0 && !crypto && !window.__ucCryptoWait){
+          window.__ucCryptoWait=true;
+          setTimeout(function(){window.__ucCryptoWait=false;osend.call(self,b);},1500);
+          return;
+        }
+        return osend.apply(this,arguments);
+      };
+      var timer=setInterval(function(){
+        var app=document.querySelector('#app'),vm=app&&app.__vue__;
+        var p=vm&&Object.getPrototypeOf(vm.$root);
+        if(!p) return;
+        if(p.JSEncrypt&&!p.JSEncryptData&&!busy){
+          busy=true;
+          try{
+            p.JSEncrypt({scene:'login',url:'/v1/safeInfo/getKey'})
+             .then(function(d){p.JSEncryptData=d;crypto=d;})
+             .catch(function(){})
+             .finally(function(){busy=false;});
+          }catch(e){busy=false;}
+        }
+        if(p.JSEncryptData) crypto=p.JSEncryptData;
+        if(vm&&vm.$store&&window.__ucUrlToken&&!storeDone){
+          storeDone=true;
+          try{vm.$store.commit('amend',{resultToken:window.__ucUrlToken});}catch(e){}
+        }
+      },60);
+      setTimeout(function(){clearInterval(timer);},20000);
+    })();
     (function(){
       var PHONE = "\(phone)";
       function enc(obj){
@@ -84,7 +134,8 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
           mainDesc:'为确保是您本人操作，请完成安全验证',
           secDesc:'请使用短信验证码完成验证',
           userType:'01',
-          riskState:'0'
+          riskState:'0',
+          resultToken: window.__ucUrlToken || ''
         };
       }
       function actionData(action){
@@ -205,12 +256,39 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
         copy.translatesAutoresizingMaskIntoConstraints = false
         bar.addSubview(copy)
 
-        hint.text = "完成滑块后会自动回填 resultToken；若停在空白页，点「复制当前链接」粘回登录框也可自动解析。"
+        hint.text = "官方图形验证绑定 APP 会话。若显示「系统或网络异常」，请在官方联通 APP 完成验证后复制回调 URL，粘贴下方回填。"
         hint.textColor = UIColor(hex: "#94A3B8")
         hint.font = .systemFont(ofSize: 11)
         hint.numberOfLines = 2
         hint.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(hint)
+
+        tokenField.placeholder = "粘贴 resultToken 或完整回调 URL"
+        tokenField.textColor = .white
+        tokenField.attributedPlaceholder = NSAttributedString(
+            string: "粘贴 resultToken 或完整回调 URL",
+            attributes: [.foregroundColor: UIColor(hex: "#64748B")])
+        tokenField.backgroundColor = UIColor(hex: "#111B3A")
+        tokenField.layer.cornerRadius = 6
+        tokenField.layer.borderWidth = 1
+        tokenField.layer.borderColor = UIColor(hex: "#334155").cgColor
+        tokenField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 8, height: 1))
+        tokenField.leftViewMode = .always
+        tokenField.autocapitalizationType = .none
+        tokenField.autocorrectionType = .no
+        tokenField.returnKeyType = .done
+        tokenField.delegate = self
+        tokenField.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(tokenField)
+
+        submitBtn.setTitle("回填", for: .normal)
+        submitBtn.setTitleColor(.white, for: .normal)
+        submitBtn.backgroundColor = UIColor(hex: "#2563EB")
+        submitBtn.layer.cornerRadius = 6
+        submitBtn.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        submitBtn.addTarget(self, action: #selector(submitToken), for: .touchUpInside)
+        submitBtn.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(submitBtn)
 
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -239,7 +317,17 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
             hint.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
             hint.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
 
-            web.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: 4),
+            tokenField.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: 4),
+            tokenField.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
+            tokenField.heightAnchor.constraint(equalToConstant: 34),
+
+            submitBtn.centerYAnchor.constraint(equalTo: tokenField.centerYAnchor),
+            submitBtn.leadingAnchor.constraint(equalTo: tokenField.trailingAnchor, constant: 8),
+            submitBtn.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
+            submitBtn.widthAnchor.constraint(equalToConstant: 60),
+            submitBtn.heightAnchor.constraint(equalToConstant: 34),
+
+            web.topAnchor.constraint(equalTo: tokenField.bottomAnchor, constant: 4),
             web.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             web.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             web.bottomAnchor.constraint(equalTo: view.bottomAnchor)
@@ -250,6 +338,37 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
 
     @objc private func closePage() { dismiss(animated: true) }
     @objc private func reloadPage() { web.reload() }
+
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        submitToken()
+        return true
+    }
+
+    @objc private func submitToken() {
+        view.endEditing(true)
+        deliverText(tokenField.text ?? "")
+    }
+
+    /// 接受完整回调 URL 或纯 resultToken
+    private func deliverText(_ raw: String) {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty else { return }
+        if let t = Self.extractToken(from: s), !t.isEmpty {
+            onToken?(t, s)
+            dismiss(animated: true)
+            return
+        }
+        let allowed: Set<Character> = ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z",
+                                       "A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z",
+                                       "0","1","2","3","4","5","6","7","8","9",".","_","-","~","%"]
+        let token = String(s.filter { allowed.contains($0) })
+        if token.count >= 16 {
+            onToken?(token, s)
+            dismiss(animated: true)
+        } else {
+            hint.text = "未识别到 resultToken，请粘贴完整回调 URL 或至少 16 位的 token"
+        }
+    }
 
     @objc private func copyLink() {
         let u = web.url?.absoluteString ?? initialURL.absoluteString
@@ -284,6 +403,12 @@ final class VerifyViewController: UIViewController, WKNavigationDelegate, WKUIDe
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if let u = webView.url?.absoluteString { deliver(u) }
         webView.evaluateJavaScript(Self.tokenWatchJS, completionHandler: nil)
+        webView.evaluateJavaScript("document.body ? document.body.innerText : ''") { [weak self] text, _ in
+            guard let self = self, let s = text as? String else { return }
+            if s.contains("系统或网络异常") || s.contains("验证错误") {
+                self.hint.text = "官方图形验证绑定 APP 会话，第三方环境无法完成。请在官方联通 APP 完成验证后复制回调 URL，粘贴下方回填。"
+            }
+        }
     }
 
     /// 验证完成后 token 可能落在 location / localStorage / sessionStorage / DOM，
