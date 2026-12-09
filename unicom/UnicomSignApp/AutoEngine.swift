@@ -39,6 +39,8 @@ final class AutoEngine {
             case "red": item = redPacket()
             case "lottery": item = lottery()
             case "market": item = wrap("权益超市", MarketService().run())
+            case "welfare": item = wrap("福利商城九宫格", WelfareService().nineGrid())
+            case "slot": item = wrap("好运开转", WelfareService().slot())
             default: item = ["name": id, "ok": false, "msg": "未知任务"]
             }
             results.append(item)
