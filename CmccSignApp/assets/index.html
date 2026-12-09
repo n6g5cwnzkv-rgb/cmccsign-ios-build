@@ -863,7 +863,7 @@
         <button id="btnCheck" onclick="run(true)">○ 仅查询</button>
         <button class="danger" onclick="stopRun()">■ 停止</button>
       </div>
-      <div class="tiny" style="margin-top:8px">v2.23 修复：流量 unit=03 是 MB，旧版按 KB 除 1024² 把 49.39GB 显示成 0.05GB；现已改为除 1024。v2.22 修复一键查顶层 autoLogin 信封、续期冷却与新会话重启沿用；周三充值日只做「浏览签到页」纯签到（绝不充值/邀请）；领券中心从一键查 Cookie 取 UID。</div>
+      <div class="tiny" style="margin-top:8px">v2.24 新增：游戏中心打卡后自动花掉游戏币抽奖；追剧领福利/全民掼蛋的 winRemain 次数修复（旧版恒读 0 从不抽奖）；追剧抽奖限周日；autoLogin 命中 214100 静默 2 小时、214103 静默 24 小时防连封。<br>v2.23 修复：流量 unit=03 是 MB，旧版按 KB 除 1024² 把 49.39GB 显示成 0.05GB；现已改为除 1024。v2.22 修复一键查顶层 autoLogin 信封、续期冷却与新会话重启沿用；周三充值日只做「浏览签到页」纯签到（绝不充值/邀请）；领券中心从一键查 Cookie 取 UID。</div>
     </div>
 
     <div class="glass tint">
@@ -1092,12 +1092,13 @@ var DEFAULT_TASKS = [
   {id:"seed",      label:"AI豆苗"},
   {id:"lucky",     label:"幸运三日签"},
   {id:"voucher",   label:"领券中心"},
-  {id:"game",      label:"游戏中心打卡"},
+  {id:"game",      label:"游戏中心打卡+抽奖"},
+  {id:"extra",     label:"追剧领福利/掼蛋"},
   {id:"seckill",   label:"限时券查询"},
   {id:"keepalive", label:"票据保活"},
   {id:"probe",     label:"只读体检"}
 ];
-var DEFAULT_ON = {sign:1, tasks:1, wed:1, gold:1, seed:1, lucky:1, voucher:1, game:1, seckill:1};
+var DEFAULT_ON = {sign:1, tasks:1, wed:1, gold:1, seed:1, lucky:1, voucher:1, game:1, extra:1, seckill:1};
 
 /* v1.9：不再预置任何示例数字。所有字段为空，等待官方真实数据回填。 */
 var EMPTY_DATA = {
