@@ -251,12 +251,28 @@ final class MarketService {
         ]
         if !cycle.isEmpty { actBody["cycleStartTime"] = cycle }
         let acts = postJSON("/promotion/activity/roll/getActivitiesDetail/v2", body: actBody)
-        guard let list = acts["data"] as? [[String: Any]],
-              let act = list.first(where: { "\($0["activityCode"] ?? "")" == "YOUCHOICEONE" }) else {
-            log("[惊喜权益] 未找到 YOUCHOICEONE 活动")
+        guard let list = acts["data"] as? [[String: Any]] else {
+            log("[惊喜权益] 活动列表为空")
             return "活动未开放"
         }
-        // 解锁惊喜位
+        var parts: [String] = []
+        for (code, label) in [("YOUCHOICEONE", "权益特权"),
+                              ("COMMUNICATE_GOODS", "通讯特权")] {
+            guard let act = list.first(where: { "\($0["activityCode"] ?? "")" == code }) else {
+                continue
+            }
+            let times = Int("\(act["userAvailableTimes"] ?? "0")") ?? 0
+            if times <= 0 {
+                log("[\(label)] 本周期已领，跳过")
+                continue
+            }
+            let got = surpriseClaim(act, label)
+            parts.append(got > 0 ? "\(label)领取 \(got) 份" : "\(label)本场暂无可领")
+        }
+        return parts.isEmpty ? "两项特权本周期均已领" : parts.joined(separator: " · ")
+    }
+
+    private func surpriseClaim(_ act: [String: Any], _ label: String) -> Int {
         if Int("\(act["isUnlock"] ?? "0")") != 1,
            let details = act["detailList"] as? [[String: Any]],
            let first = details.first,
@@ -273,11 +289,10 @@ final class MarketService {
             let u = postJSON("/promotion/activity/roll/unlock/surpriseInterest",
                              query: q, body: body)
             if "\(u["code"] ?? "")" == "200" {
-                log("[惊喜权益] 惊喜位已解锁")
+                log("[\(label)] 惊喜位已解锁")
             }
         }
-        // 排序：惊喜位优先，其余倒序，status=3 跳过
-        guard var details = act["detailList"] as? [[String: Any]] else { return "无权益项" }
+        guard var details = act["detailList"] as? [[String: Any]] else { return 0 }
         details.sort { a, b in
             let ai = Int("\(a["isSurprise"] ?? "0")") ?? 0
             let bi = Int("\(b["isSurprise"] ?? "0")") ?? 0
@@ -301,10 +316,10 @@ final class MarketService {
             let r = postJSON("/promotion/activity/roll/receiveRightsVip", body: body)
             if "\(r["code"] ?? "")" == "200" {
                 got += 1
-                log("[惊喜权益] ✓ \(item["name"] ?? "权益")")
+                log("[\(label)] ✓ \(item["name"] ?? "权益")")
             }
         }
-        return got > 0 ? "领取 \(got) 份惊喜权益" : "本场暂无可领权益"
+        return got
     }
 
     // MARK: - 入口
