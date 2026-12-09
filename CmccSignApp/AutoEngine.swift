@@ -29,6 +29,8 @@ class AutoEngine {
     private var failCount = 0
     private var skipCount = 0
     private var netCount = 0
+    private var activityOffline = false
+    private var lingxiToken = ""
 
     init(cookie: String, ua: String?, wxLogin: Bool = false) {
         self.cookie = cookie
@@ -196,6 +198,42 @@ class AutoEngine {
         seed.refresh()
     }
 
+    /// v2.25：读取随包会话里的灵犀令牌；HAR 未捕获时为空，激活阶段按跳过处理。
+    private static func bundledLingxiToken() -> String {
+        guard let u = Bundle.main.url(forResource: "wxsession", withExtension: "json", subdirectory: "assets"),
+              let raw = try? Data(contentsOf: u),
+              let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] else { return "" }
+        return j["lingxiToken"] as? String ?? ""
+    }
+
+    /// v2.25：官方公告「本月秒杀、组团活动暂时下线」时，相关入口按跳过而非失败计。
+    private func detectActivityStatus() {
+        let info = post("/info/commonInfo", [:], write: false)
+        let d = data(info)
+        if let cfg = d["seckillCfg"] as? String, cfg == "0" { activityOffline = true }
+        let notice = (d["signNoticeList"] as? [String: Any])?["noticeText"] as? String ?? ""
+        if notice.contains("秒杀") && (notice.contains("下线") || notice.contains("暂停")) { activityOffline = true }
+        if activityOffline { log("  [活动公告] 秒杀/组团本月下线，相关任务自动跳过") }
+    }
+
+    /// v2.25：第8签起部分奖品需在灵犀超级加倍活动激活；无令牌不伪造请求。
+    private func activateLingxiIfNeeded() {
+        guard !lingxiToken.isEmpty else {
+            skipCount += 1
+            log("  [灵犀超级加倍] 未捕获 lingxi_sign_token，跳过激活（不计失败）")
+            return
+        }
+        let r = post("https://wx.10086.cn/qwhdhub/api/diyLxWelfareOfficer/diyFinishClockIn?enableSessionTokenTrust=true",
+                     ["lxParam": lingxiToken, "channelName": "app"], referer: Self.referer)
+        if isOK(r) {
+            okCount += 1
+            log("  [灵犀超级加倍] 激活成功")
+        } else {
+            failCount += 1
+            log("  [灵犀超级加倍] 激活失败：\(msg(r))")
+        }
+    }
+
     // MARK: - 每日签到
 
     func sign() {
@@ -211,6 +249,7 @@ class AutoEngine {
             skipCount += 1
             log("  今日已签到（状态 \(current)）")
             claimChance(nil)
+            activateLingxiIfNeeded()
             return
         }
         let r = post("/mark31/domark", ["date": today])
@@ -218,6 +257,7 @@ class AutoEngine {
             okCount += 1
             log("  签到成功")
             claimChance(data(r)["taskAwardChance"] as? [[String: Any]])
+            activateLingxiIfNeeded()
         } else if msg(r).contains("已签到") || String(describing: r["status"] ?? "") == "HAVE_MARKED" {
             skipCount += 1
             log("  今日已签到（服务端确认）")
@@ -234,7 +274,7 @@ class AutoEngine {
             list = r["data"] as? [[String: Any]]
         }
         for item in list ?? [] {
-            guard !active() else { return }
+            guard active() else { return }
             let pid = String(describing: item["id"] ?? "")
             if pid.isEmpty || pid == "0" { continue }
             let r = post("/mark31/taskAward/\(pid)", [:])
@@ -329,7 +369,10 @@ class AutoEngine {
             okCount += 1
             return true
         }
-        if ["特殊处理", "公众号", "关注", "真机", "APP内"].contains(where: { m.contains($0) }) {
+        let nonActionable = ["特殊处理", "公众号", "关注", "真机", "APP内", "需打开", "请打开",
+                             "需前往", "请前往", "需安装", "请安装", "第三方", "活动已结束",
+                             "活动未开始", "暂未开放", "已下线", "无资格", "不符合条件"]
+        if nonActionable.contains(where: { m.contains($0) }) {
             skipCount += 1
             return false
         }
@@ -756,6 +799,8 @@ class AutoEngine {
         dry = dryRun
         log("== \(dryRun ? "只读检查" : "真实执行") · Swift 原生引擎 ==")
         log("  已选任务：\(ids.joined(separator: ", "))")
+        activityOffline = false
+        lingxiToken = Self.bundledLingxiToken()
         /* v2.19：领券中心/幸运三日签走 onekey/coc3 凭证，不依赖 wx.10086.cn Cookie */
         let nativeOnly = ids.filter { ["voucher", "lucky"].contains($0) }.count == ids.count
         if !nativeOnly {
@@ -765,6 +810,7 @@ class AutoEngine {
                 return
             }
             guard validate() else { return }
+            detectActivityStatus()
         }
         for id in ids {
             guard active() else { log("  [停止] 已中止"); break }
@@ -776,7 +822,11 @@ class AutoEngine {
             case "seed": seedRefresh()
             case "game": gameClockIn()
             case "extra": extraActivities()
-            case "seckill": seckillCoupons()
+            case "seckill":
+                if activityOffline {
+                    skipCount += 1
+                    log("  [限时秒杀] 官方公告本月下线，跳过（不计失败）")
+                } else { seckillCoupons() }
             case "lucky":
                 let seed = SeedService()
                 seed.onLog = { [weak self] line in self?.log(line) }
