@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>QQ音乐金币助手 · 梦幻版</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;font-family:-apple-system,"PingFang SC",sans-serif;color:#fff;overflow-x:hidden}
+#bg{position:fixed;inset:-40px;background:radial-gradient(circle at 30% 20%,#3a1c71,#d76d77 55%,#ffaf7b);background-size:cover;background-position:center;filter:blur(2px);transform:scale(1.06);transition:transform .12s ease-out;z-index:0}
+#veil{position:fixed;inset:0;background:rgba(10,6,30,.28);z-index:1}
+.stars{position:fixed;inset:0;z-index:1;pointer-events:none;background-image:radial-gradient(2px 2px at 20% 30%,#fff8,transparent),radial-gradient(1.5px 1.5px at 70% 60%,#fff6,transparent),radial-gradient(2px 2px at 40% 80%,#ffd6ff9,transparent);background-size:180px 180px,140px 140px,220px 220px;animation:tw 6s ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.5}to{opacity:1}}
+.wrap{position:relative;z-index:2;max-width:480px;margin:0 auto;min-height:100%;padding:22px 16px 30px}
+.glass{background:rgba(255,255,255,.12);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(255,255,255,.28);border-radius:22px;box-shadow:0 8px 32px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.35)}
+.hd{padding:20px 20px 22px;margin-bottom:16px}
+.hd h1{font-size:20px;font-weight:700;letter-spacing:.5px;text-shadow:0 2px 8px rgba(0,0,0,.3)}
+.hd .sub{font-size:12px;opacity:.85;margin-top:5px}
+.badge{display:inline-block;font-size:11px;padding:3px 10px;border-radius:12px;background:linear-gradient(135deg,#ff9a9e,#fecfef);color:#571;color:#5b2a6b;font-weight:600;margin-bottom:8px}
+.coinbar{margin-top:14px;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,.16)}
+.coinbar .n{font-size:28px;font-weight:800;background:linear-gradient(90deg,#fff1a8,#ffcf6b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.coinbar .l{font-size:12px;opacity:.9}
+.card{padding:16px 18px;margin-bottom:14px}
+.ttl{font-size:13px;font-weight:600;opacity:.95;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.ttl i{font-style:normal}
+.ctl{display:flex;gap:9px;flex-wrap:wrap}
+.btn{flex:1;min-width:92px;border:1px solid rgba(255,255,255,.4);border-radius:16px;padding:10px 12px;font-size:13px;font-weight:600;color:#fff;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);cursor:pointer;transition:.18s}
+.btn:active{transform:scale(.95)}
+.btn.hot{background:linear-gradient(135deg,#ff9a9e,#fad0c4);color:#6a2b52;border-color:transparent}
+.btn.gold{background:linear-gradient(135deg,#f6d365,#fda085);color:#5a3210;border-color:transparent}
+.row{display:flex;align-items:center;justify-content:space-between;padding:9px 0}
+.slider{width:100%;margin:6px 0}
+.log{background:rgba(8,6,24,.5);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:12px;font-size:11px;line-height:1.7;height:150px;overflow:auto;font-family:monospace;color:#b9ffd0}
+.hint{font-size:11px;opacity:.7;margin-top:8px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="veil"></div><div class="stars"></div>
+<div class="wrap">
+  <div class="hd glass">
+    <div class="badge">✦ 梦幻定制版</div>
+    <h1>QQ音乐金币助手</h1>
+    <div class="sub">CoinPilot 引擎 · 服务端 Progress 判定 · 动漫梦幻玻璃面板</div>
+    <div class="coinbar"><div><div class="l">金币</div><div class="n" id="coin">0</div></div><div class="l" id="status">未启动</div></div>
+  </div>
+
+  <div class="card glass">
+    <div class="ttl"><i>①</i>登录态与页面</div>
+    <div class="ctl">
+      <button class="btn" onclick="call('importHAR')">导入抓包</button>
+      <button class="btn gold" onclick="call('openCoinCenter')">金币中心</button>
+      <button class="btn" onclick="call('loadLocal')">返回面板</button>
+    </div>
+  </div>
+
+  <div class="card glass">
+    <div class="ttl"><i>②</i>任务引擎</div>
+    <div class="ctl">
+      <button class="btn hot" id="startBtn" onclick="toggle()">启动自动任务</button>
+      <button class="btn" onclick="call('tap')">领一次</button>
+      <button class="btn" onclick="setMode()">模式:<span id="mode">广告优先</span></button>
+    </div>
+    <div class="row"><div style="font-size:12px;opacity:.85" id="round">轮次 0 · 完成 0</div></div>
+  </div>
+
+  <div class="card glass">
+    <div class="ttl"><i>③</i>外观定制</div>
+    <div class="ctl" style="margin-bottom:10px">
+      <button class="btn" onclick="call('importBG')">更换背景图</button>
+      <button class="btn" onclick="resetBg()">默认背景</button>
+    </div>
+    <div class="row"><span style="font-size:12px">背景透明度</span><span id="vp" style="font-size:12px">28%</span></div>
+    <input class="slider" type="range" min="0" max="80" value="28" oninput="setVeil(this.value)">
+    <div class="row"><span style="font-size:12px">玻璃浓度</span><span id="gp" style="font-size:12px">18px</span></div>
+    <input class="slider" type="range" min="4" max="30" value="18" oninput="setGlass(this.value)">
+    <div class="row"><span style="font-size:12px">圆角</span><span id="rp" style="font-size:12px">22px</span></div>
+    <input class="slider" type="range" min="8" max="36" value="22" oninput="setRadius(this.value)">
+    <div class="hint">设置本地保存；陀螺仪开启时背景会随设备轻微视差浮动。</div>
+  </div>
+
+  <div class="card glass">
+    <div class="ttl"><i>◈</i>运行日志</div>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script>
+function call(cmd,payload){
+  try{ window.webkit.messageHandlers.qm.postMessage(cmd+(payload!==undefined?':'+payload:'')); }catch(e){ log('[错误] '+e); }
+}
+function log(m){ var el=document.getElementById('log'); el.textContent+=(typeof m==='string'?m:JSON.stringify(m))+'\n'; el.scrollTop=el.scrollHeight; }
+window.__onLog=log;
+window.__onCookie=function(){};
+window.__onStatus=function(s){ try{var j=JSON.parse(s);document.getElementById('round').textContent='轮次 '+j.round+' · 完成 '+j.done;if(j.coin!=null)document.getElementById('coin').textContent=j.coin;}catch(e){} };
+window.__setBackground=function(src){ document.getElementById('bg').style.backgroundImage='url('+src+')'; };
+window.__onTilt=function(x,y){ var b=document.getElementById('bg'); b.style.transform='scale(1.06) translate('+(x*10)+'px,'+(y*10)+'px)'; };
+window.__applySkin=function(json){ try{var c=JSON.parse(json); if(c.veil!=null)setVeil(c.veil); if(c.glass!=null)setGlass(c.glass); if(c.radius!=null)setRadius(c.radius);}catch(e){} saveCfg(); };
+function saveCfg(){ var c={veil:+document.getElementById('veil').dataset.v||28,glass:+document.getElementById('glass').dataset.g||18,radius:+document.getElementById('radius').dataset.r||22}; call('saveCfg:'+JSON.stringify(c)); }
+function setVeil(v){ document.getElementById('veil').style.background='rgba(10,6,30,'+(v/100)+')'; document.getElementById('vp').textContent=v+'%'; document.getElementById('veil').dataset.v=v; saveCfg(); }
+function setGlass(v){ document.querySelectorAll('.glass').forEach(function(e){e.style.backdropFilter='blur('+v+'px) saturate(160%)';e.style.webkitBackdropFilter='blur('+v+'px) saturate(160%)';}); document.getElementById('gp').textContent=v+'px'; document.getElementById('glass').dataset.g=v; saveCfg(); }
+function setRadius(v){ document.querySelectorAll('.glass').forEach(function(e){e.style.borderRadius=v+'px';}); document.getElementById('rp').textContent=v+'px'; document.getElementById('radius').dataset.r=v; saveCfg(); }
+function resetBg(){ document.getElementById('bg').style.backgroundImage=''; log('[外观] 已恢复默认背景'); }
+var running=false,mode='adfirst';
+function toggle(){ if(running){call('eval:window.__qm&&window.__qm.stop()');running=false;document.getElementById('startBtn').textContent='启动自动任务';document.getElementById('status').textContent='已停止';}
+ else{call('eval:window.__qm&&window.__qm.start({mode:"'+mode+'"})');running=true;document.getElementById('startBtn').textContent='停止任务';document.getElementById('status').textContent='运行中';} }
+function setMode(){ mode=mode==='adfirst'?'normal':'adfirst';document.getElementById('mode').textContent=mode==='adfirst'?'广告优先':'领金币优先'; }
+setInterval(function(){call('status');},1500);
+// hidden inputs for cfg state
+(function(){var d=document.createElement('div');d.style.display='none';d.innerHTML='<span id="veil"></span><span id="glass"></span><span id="radius"></span>';document.body.appendChild(d);})();
+</script>
+</body>
+</html>
