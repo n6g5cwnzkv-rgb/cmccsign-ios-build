@@ -14,6 +14,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     strategy:
+      fail-fast: false
       matrix:
         skin: [original, custom]
     steps:
@@ -143,7 +144,7 @@ jobs:
           IPA=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.ipa' | head -1)
           test -n "$IPA"
           unzip -l "$IPA" | head -20
-          unzip -p "$IPA" "Payload/QQMusicCoin.app/active.html" | grep -qi "QQ音乐金币助手"
+          unzip -p "$IPA" "Payload/QQMusicCoin.app/assets/active.html" | grep -qi "QQ音乐金币助手"
           echo "IPA=$IPA"
 
       - name: Upload IPA
