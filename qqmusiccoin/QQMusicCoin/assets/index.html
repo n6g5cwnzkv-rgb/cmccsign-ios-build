@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>QQ音乐金币助手</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f6f8;color:#222}
+.wrap{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+.hd{background:linear-gradient(135deg,#12b7f5,#0a8fd8);color:#fff;padding:20px 18px 26px;position:relative}
+.hd h1{font-size:19px;font-weight:600}
+.hd .sub{font-size:12px;opacity:.85;margin-top:4px}
+.coinbar{margin-top:16px;background:rgba(255,255,255,.18);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between}
+.coinbar .n{font-size:26px;font-weight:700;color:#ffe27a}
+.coinbar .l{font-size:12px;opacity:.9}
+.section{padding:14px 16px}
+.card{background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f0f0}
+.row:last-child{border-bottom:none}
+.row .t{font-size:14px}
+.row .d{font-size:11px;color:#999;margin-top:3px}
+.btn{border:none;border-radius:20px;padding:8px 18px;font-size:13px;font-weight:600;color:#fff;background:linear-gradient(135deg,#12b7f5,#0a8fd8)}
+.btn.gold{background:linear-gradient(135deg,#ffb300,#ff8f00)}
+.btn.gray{background:#c9ced6}
+.ctl{display:flex;gap:10px;flex-wrap:wrap}
+.ctl .btn{flex:1;min-width:96px}
+.log{background:#1a1a22;color:#7ee0a8;border-radius:12px;padding:12px;font-size:11px;line-height:1.7;height:180px;overflow:auto;font-family:monospace}
+.ttl{font-size:13px;color:#666;margin:4px 0 10px;font-weight:600}
+.ver{position:absolute;top:20px;right:16px;font-size:11px;background:rgba(255,255,255,.2);padding:3px 8px;border-radius:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <div class="ver">原版</div>
+    <h1>QQ音乐金币助手</h1>
+    <div class="sub">CoinPilot 任务引擎 · 服务端 Progress 判定</div>
+    <div class="coinbar"><div><div class="l">我的金币</div><div class="n" id="coin">0</div></div><div class="l" id="status">未启动</div></div>
+  </div>
+
+  <div class="section">
+    <div class="card">
+      <div class="ttl">第一步 · 导入登录态</div>
+      <div class="ctl">
+        <button class="btn" onclick="call('importHAR')">导入抓包(HAR)</button>
+        <button class="btn gold" onclick="call('openCoinCenter')">打开金币中心</button>
+      </div>
+      <div class="d" style="font-size:11px;color:#999;margin-top:10px">导入含 QQ 音乐 Cookie 的抓包后，点"打开金币中心"加载官方页面（签名/广告/领奖走官方）。</div>
+    </div>
+
+    <div class="card">
+      <div class="ttl">第二步 · 任务引擎</div>
+      <div class="ctl">
+        <button class="btn gold" id="startBtn" onclick="toggle()">启动自动任务</button>
+        <button class="btn" onclick="call('tap')">手动领一次</button>
+        <button class="btn gray" onclick="setMode()">模式:<span id="mode">广告优先</span></button>
+      </div>
+      <div class="row" style="margin-top:8px"><div class="t">运行状态<div class="d" id="round">轮次 0 · 完成 0</div></div></div>
+    </div>
+
+    <div class="card">
+      <div class="ttl">运行日志</div>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function call(cmd,payload){
+  try{ window.webkit.messageHandlers.qm.postMessage(cmd+(payload!==undefined?':'+payload:'')); }catch(e){ log('[错误] '+e); }
+}
+function log(m){
+  var el=document.getElementById('log');
+  el.textContent += (typeof m==='string'?m:JSON.stringify(m))+'\n';
+  el.scrollTop=el.scrollHeight;
+}
+window.__onLog=log;
+window.__onCookie=function(ck){ log(ck? '[系统] Cookie 已就绪':'[系统] 尚未导入 Cookie'); };
+window.__setBackground=function(){};
+var running=false, mode='adfirst';
+function toggle(){
+  if(running){ call('eval:window.__qm&&window.__qm.stop()'); running=false; document.getElementById('startBtn').textContent='启动自动任务'; document.getElementById('status').textContent='已停止'; }
+  else{ call('eval:window.__qm&&window.__qm.start({mode:"'+mode+'"})'); running=true; document.getElementById('startBtn').textContent='停止任务'; document.getElementById('status').textContent='运行中'; }
+}
+function setMode(){ mode = mode==='adfirst'?'normal':'adfirst'; document.getElementById('mode').textContent = mode==='adfirst'?'广告优先':'领金币优先'; }
+// 周期性读取引擎状态
+setInterval(function(){ call('status'); }, 1500);
+window.__onStatus=function(s){
+  try{ var j=JSON.parse(s); document.getElementById('round').textContent='轮次 '+j.round+' · 完成 '+j.done;
+    if(j.coin!=null) document.getElementById('coin').textContent=j.coin; }catch(e){}
+};
+</script>
+</body>
+</html>
