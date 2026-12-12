@@ -1,0 +1,167 @@
+name: Build QQMusicCoin IPA (original/custom)
+
+on:
+  workflow_dispatch:
+    inputs:
+      skin:
+        description: '界面版本：original=原版 / custom=动漫梦幻自定义版 / both=两个都出'
+        required: true
+        default: 'both'
+        type: choice
+        options: [original, custom, both]
+
+env:
+  PROJECT: QQMusicCoin.xcodeproj
+  SCHEME: QQMusicCoin
+  CONFIG: Release
+  DIR: qqmusiccoin
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        skin: ${{ fromJSON(github.event.inputs.skin == 'both' && '["original","custom"]' || format('["{0}"]', github.event.inputs.skin)) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: 'latest-stable'
+
+      - name: Logic tests (Swift)
+        run: |
+          set -euo pipefail
+          cd "$DIR"
+          swiftc -O QQMusicCoin/QMCrypto.swift QQMusicCoin/QMService.swift QQMusicCoin/QMShim.swift scripts/main.swift -o "$RUNNER_TEMP/qm_logic_tests"
+          "$RUNNER_TEMP/qm_logic_tests"
+
+      - name: H5 syntax + bridge tests
+        run: |
+          set -euo pipefail
+          cd "$DIR"
+          python3 scripts/verify_logic.py
+          for f in QQMusicCoin/assets/*.html; do
+            python3 - "$f" <<'PY'
+import re,sys
+s=open(sys.argv[1],encoding='utf-8').read()
+m=re.search(r'<script>([\s\S]*?)</script>',s)
+open('/tmp/qm_h5_check.js','w',encoding='utf-8').write(m.group(1) if m else '')
+PY
+            node --check /tmp/qm_h5_check.js
+          done
+
+      - name: Apply skin (${{ matrix.skin }})
+        run: |
+          set -euo pipefail
+          cd "$DIR"
+          SKIN="${{ matrix.skin }}"
+          if [ "$SKIN" = "original" ]; then
+            cp QQMusicCoin/assets/index.html QQMusicCoin/assets/active.html
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName QQ音乐金币助手" QQMusicCoin/Info.plist
+          else
+            cp QQMusicCoin/assets/index_custom.html QQMusicCoin/assets/active.html
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName QQ音乐金币助手·梦幻" QQMusicCoin/Info.plist
+          fi
+          sed -i '' 's/let name = (skin == "custom") ? "index_custom" : "index"/let name = "active"/' QQMusicCoin/ViewController.swift
+
+      - name: Detect signing
+        id: detect
+        env:
+          P12_B64: ${{ secrets.IOS_P12_BASE64 }}
+          PROV_B64: ${{ secrets.IOS_PROVISION_BASE64 }}
+        run: |
+          if [ -n "$P12_B64" ] && [ -n "$PROV_B64" ]; then echo "has_signing=true" >> "$GITHUB_OUTPUT"; else echo "has_signing=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Import signing assets
+        if: steps.detect.outputs.has_signing == 'true'
+        env:
+          P12_B64: ${{ secrets.IOS_P12_BASE64 }}
+          P12_PWD: ${{ secrets.IOS_P12_PASSWORD }}
+          PROV_B64: ${{ secrets.IOS_PROVISION_BASE64 }}
+          KC_PWD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KC="$RUNNER_TEMP/qm.keychain-db"; KC_PASS="${KC_PWD:-qm-ci}"
+          security create-keychain -p "$KC_PASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KC_PASS" "$KC"
+          echo "$P12_B64" | base64 -D > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$P12_PWD" -A -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$PROV_B64" | base64 -D > "$HOME/Library/MobileDevice/Provisioning Profiles/qm.mobileprovision"
+
+      - name: Archive (signed)
+        if: steps.detect.outputs.has_signing == 'true'
+        env:
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+          BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
+        run: |
+          set -euo pipefail
+          cd "$DIR"
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration "$CONFIG" \
+            -sdk iphoneos -archivePath "$RUNNER_TEMP/qm.xcarchive" \
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" \
+            PRODUCT_BUNDLE_IDENTIFIER="${BUNDLE_ID:-com.example.qqmusiccoin}" archive
+
+      - name: Export signed IPA
+        if: steps.detect.outputs.has_signing == 'true'
+        env:
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          cd "$DIR"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>development</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>compileBitcode</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/qm.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
+          SKIN="${{ matrix.skin }}"
+          cp "$RUNNER_TEMP/export/QQMusicCoin.ipa" "$GITHUB_WORKSPACE/QQMusicCoin-v1.0-$SKIN-signed.ipa"
+
+      - name: Archive (unsigned)
+        if: steps.detect.outputs.has_signing != 'true'
+        run: |
+          set -euo pipefail
+          cd "$DIR"
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration "$CONFIG" \
+            -sdk iphoneos -archivePath "$RUNNER_TEMP/qm.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual archive
+
+      - name: Pack unsigned IPA
+        if: steps.detect.outputs.has_signing != 'true'
+        run: |
+          set -euo pipefail
+          cd "$DIR"
+          rm -rf Payload && mkdir -p Payload
+          cp -R "$RUNNER_TEMP/qm.xcarchive/Products/Applications/QQMusicCoin.app" Payload/
+          SKIN="${{ matrix.skin }}"
+          ditto -c -k --sequesterRsrc --keepParent Payload "$GITHUB_WORKSPACE/QQMusicCoin-v1.0-$SKIN-unsigned.ipa"
+
+      - name: Verify IPA
+        run: |
+          set -euo pipefail
+          IPA=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.ipa' | head -1)
+          test -n "$IPA"
+          unzip -l "$IPA" | head -20
+          unzip -p "$IPA" "Payload/QQMusicCoin.app/active.html" | grep -qi "QQ音乐金币助手"
+          echo "IPA=$IPA"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: QQMusicCoin-${{ matrix.skin }}-IPA
+          path: ./*.ipa
+          if-no-files-found: error
+          retention-days: 30
