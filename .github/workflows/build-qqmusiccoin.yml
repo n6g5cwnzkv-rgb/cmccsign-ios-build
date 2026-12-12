@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       skin:
-        description: '界面版本：original=原版 / custom=动漫梦幻自定义版 / both=两个都出'
+        description: 'skin: original / custom / both'
         required: true
         default: 'both'
         type: choice
