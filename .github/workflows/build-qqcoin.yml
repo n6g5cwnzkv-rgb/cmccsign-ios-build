@@ -37,12 +37,7 @@ jobs:
           cd "$DIR"
           python3 scripts/verify_logic.py
           for f in QQMusicCoin/assets/*.html; do
-            python3 - "$f" <<'PY'
-import re,sys
-s=open(sys.argv[1],encoding='utf-8').read()
-m=re.search(r'<script>([\s\S]*?)</script>',s)
-open('/tmp/qm_h5_check.js','w',encoding='utf-8').write(m.group(1) if m else '')
-PY
+            python3 -c "import re,sys; s=open(sys.argv[1],encoding='utf-8').read(); m=re.search(r'<script>([\\s\\S]*?)</script>',s); open('/tmp/qm_h5_check.js','w',encoding='utf-8').write(m.group(1) if m else '')" "$f"
             node --check /tmp/qm_h5_check.js
           done
 
