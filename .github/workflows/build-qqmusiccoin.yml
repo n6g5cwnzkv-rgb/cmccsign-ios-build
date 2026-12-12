@@ -2,13 +2,6 @@ name: Build QQMusicCoin IPA (original/custom)
 
 on:
   workflow_dispatch:
-    inputs:
-      skin:
-        description: 'skin: original / custom / both'
-        required: true
-        default: 'both'
-        type: choice
-        options: [original, custom, both]
 
 env:
   PROJECT: QQMusicCoin.xcodeproj
@@ -22,7 +15,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       matrix:
-        skin: ${{ fromJSON(github.event.inputs.skin == 'both' && '["original","custom"]' || format('["{0}"]', github.event.inputs.skin)) }}
+        skin: [original, custom]
     steps:
       - uses: actions/checkout@v4
 
